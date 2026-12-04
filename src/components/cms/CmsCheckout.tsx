@@ -6,6 +6,7 @@ import { markHvalaPurchaseAllowed, newIdempotencyKey, submitOrder } from "@/lib/
 import { useDawnQty } from "@/components/DawnQtyContext";
 import { useBookCheckoutModal } from "@/components/BookCheckoutModalContext";
 import { useBundle } from "@/components/BundleContext";
+import { useVariant } from "@/components/VariantContext";
 import type { ProductBundle, ResolvedUpsell } from "@/lib/cms/types";
 
 declare global {
@@ -46,6 +47,7 @@ export default function CmsCheckout({
   const { qty, setQty } = useDawnQty();
   const { open, setOpen } = useBookCheckoutModal();
   const { bundle } = useBundle();
+  const { varijanta } = useVariant();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(false);
   const [upsellChecked, setUpsellChecked] = useState(false);
@@ -116,6 +118,7 @@ export default function CmsCheckout({
       bundleId: aktivanPaket?.id,
       upsellChecked: Boolean(upsell && upsellChecked),
       shippingPrice: DELIVERY,
+      note: varijanta ? `Boja: ${varijanta.naziv}` : undefined,
     });
 
     if (res.ok) {
@@ -169,6 +172,8 @@ export default function CmsCheckout({
                 <b>{naziv}</b>
                 {aktivanPaket ? (
                   <span>{aktivanPaket.naziv}</span>
+                ) : varijanta ? (
+                  <span>{varijanta.naziv}</span>
                 ) : podnaslov ? (
                   <span>{podnaslov}</span>
                 ) : null}

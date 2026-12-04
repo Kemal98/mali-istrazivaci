@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { DawnQtyProvider } from "@/components/DawnQtyContext";
 import { BookCheckoutModalProvider } from "@/components/BookCheckoutModalContext";
 import { BundleProvider } from "@/components/BundleContext";
+import { VariantProvider } from "@/components/VariantContext";
 import DawnHeader from "@/components/DawnHeader";
 import DawnFooter from "@/components/DawnFooter";
 import BookContact from "@/components/BookContact";
@@ -76,12 +77,14 @@ export default async function RotirajuceZveckePage() {
     : [];
   const aktivniPaketi = p.publishedPaketiAktivni ? p.publishedPaketi ?? [] : [];
   const pocetniPaket = aktivniPaketi.find((b) => b.istaknut) ?? aktivniPaketi[0] ?? null;
+  const pocetnaVarijanta = hero.varijante && hero.varijante.length > 0 ? hero.varijante[0] : null;
 
   return (
     <div className="dawn-page">
       <DawnQtyProvider>
         <BookCheckoutModalProvider>
           <BundleProvider initial={pocetniPaket}>
+          <VariantProvider initial={pocetnaVarijanta}>
             <DawnHeader />
             <div className="dawn-intro">
               <div className="dawn-intro-media">
@@ -112,6 +115,7 @@ export default async function RotirajuceZveckePage() {
             ) : null}
             <DawnFooter />
             <BookStickyBar text={hero.stickyCtaTekst || undefined} />
+          </VariantProvider>
           </BundleProvider>
         </BookCheckoutModalProvider>
       </DawnQtyProvider>

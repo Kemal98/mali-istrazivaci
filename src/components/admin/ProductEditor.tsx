@@ -7,6 +7,7 @@ import MediaField from "./MediaField";
 import PageBuilder from "./PageBuilder";
 import PaketiEditor from "./PaketiEditor";
 import PopuniIzClaudea from "./PopuniIzClaudea";
+import VarijanteEditor from "./VarijanteEditor";
 import ReviewsPanel from "./ReviewsPanel";
 import UpsellEditor from "./UpsellEditor";
 import {
@@ -718,6 +719,16 @@ export default function ProductEditor({
               "Ušteda 10 KM". Ako nema stare cijene, ništa se ne prikazuje.
             </p>
           ) : null}
+
+          <hr style={{ border: "none", borderTop: "1px solid #e3e5e9", margin: "14px 0" }} />
+
+          <VarijanteEditor
+            varijante={draft.hero.varijante ?? []}
+            onChange={(v) => patchHero({ varijante: v })}
+          />
+
+          <hr style={{ border: "none", borderTop: "1px solid #e3e5e9", margin: "14px 0" }} />
+
           <Toggle
             label="Prikaži ocjenu / social proof iznad cijene"
             value={draft.hero.prikaziRating}

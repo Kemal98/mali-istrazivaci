@@ -83,6 +83,20 @@ export interface Hero {
    * u tom periodu, ne nasumično po posjeti.
    */
   oskudicaPoruke?: string[];
+  /**
+   * Varijante (npr. boja — "Plava (za dječake)" / "Roza (za djevojčice)").
+   * Kupac bira TAČNO JEDNU na stranici (vidi VariantPicker.tsx) — izbor
+   * ide u napomenu narudžbe (orders.note), ne utiče na cijenu/zalihe.
+   * Prazno/jedna stavka = picker se ne prikazuje.
+   */
+  varijante?: ProductVariant[];
+}
+
+export interface ProductVariant {
+  id: string;
+  naziv: string;
+  /** Hex boja za kružić pored naziva — "" = siva zadana boja. */
+  boja: string;
 }
 
 export interface Seo {
@@ -274,6 +288,15 @@ export function defaultHero(): Hero {
     ctaPodtekst: "Plaćanje pouzećem, pouzdana kupovina",
     alt: "",
     oskudicaPoruke: [],
+    varijante: [],
+  };
+}
+
+export function novaVarijanta(): ProductVariant {
+  return {
+    id: `var_${Math.random().toString(36).slice(2, 10)}`,
+    naziv: "",
+    boja: "#CCCCCC",
   };
 }
 

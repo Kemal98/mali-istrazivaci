@@ -1,4 +1,4 @@
-import { Block, BlockType, BLOCK_LABELS, Hero, ProductBundle, ProductUpsell, Seo, defaultHero } from "./types";
+import { Block, BlockType, BLOCK_LABELS, Hero, ProductBundle, ProductUpsell, ProductVariant, Seo, defaultHero } from "./types";
 import { publicUrlPrefix } from "./storage";
 
 // Server-side sanitizacija. Podacima iz admin UI-a se NE VJERUJE —
@@ -89,6 +89,22 @@ function strList(v: unknown, maxItems = 40): string[] {
   return v.slice(0, maxItems).map((x) => str(x, 500)).filter((x) => x.length > 0);
 }
 
+function sanitizeVarijante(v: unknown): ProductVariant[] {
+  if (!Array.isArray(v)) return [];
+  const out: ProductVariant[] = [];
+  for (const item of v.slice(0, 8)) {
+    const raw = (item ?? {}) as Record<string, unknown>;
+    const naziv = str(raw.naziv, 60);
+    if (!naziv) continue;
+    out.push({
+      id: str(raw.id, 40) || `var_${Math.random().toString(36).slice(2, 10)}`,
+      naziv,
+      boja: hexColor(raw.boja) || "#CCCCCC",
+    });
+  }
+  return out;
+}
+
 export function sanitizeHero(v: unknown): Hero {
   const raw = (v ?? {}) as Record<string, unknown>;
   const d = defaultHero();
@@ -116,6 +132,7 @@ export function sanitizeHero(v: unknown): Hero {
     prikaziPovjerenje: bool(raw.prikaziPovjerenje),
     stickyCtaTekst: str(raw.stickyCtaTekst, 40),
     oskudicaPoruke: strList(raw.oskudicaPoruke, 10),
+    varijante: sanitizeVarijante(raw.varijante),
   };
 }
 

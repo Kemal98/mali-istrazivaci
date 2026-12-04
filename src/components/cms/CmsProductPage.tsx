@@ -1,6 +1,7 @@
 import { DawnQtyProvider } from "@/components/DawnQtyContext";
 import { BookCheckoutModalProvider } from "@/components/BookCheckoutModalContext";
 import { BundleProvider } from "@/components/BundleContext";
+import { VariantProvider } from "@/components/VariantContext";
 import DawnHeader from "@/components/DawnHeader";
 import DawnFooter from "@/components/DawnFooter";
 import BookContact from "@/components/BookContact";
@@ -58,6 +59,7 @@ export default async function CmsProductPage({
   const aktivniPaketi = paketiAktivni ? paketi : [];
   const pocetniPaket =
     aktivniPaketi.find((p) => p.istaknut) ?? aktivniPaketi[0] ?? null;
+  const pocetnaVarijanta = hero.varijante && hero.varijante.length > 0 ? hero.varijante[0] : null;
   const socialProofReviews = socialProofAktivno
     ? reviews.filter((r) => r.featuredProductPage)
     : [];
@@ -66,6 +68,7 @@ export default async function CmsProductPage({
       <DawnQtyProvider>
         <BookCheckoutModalProvider>
           <BundleProvider initial={pocetniPaket}>
+          <VariantProvider initial={pocetnaVarijanta}>
             <DawnHeader />
             <div className="dawn-intro">
               <div className="dawn-intro-media">
@@ -99,6 +102,7 @@ export default async function CmsProductPage({
             <DawnFooter />
             <BookStickyBar text={hero.stickyCtaTekst || undefined} />
             {!preview ? <CmsPixel naziv={naziv} vrijednost={cijena} /> : null}
+          </VariantProvider>
           </BundleProvider>
         </BookCheckoutModalProvider>
       </DawnQtyProvider>
