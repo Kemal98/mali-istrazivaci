@@ -99,7 +99,6 @@ function sanitizeVarijante(v: unknown): ProductVariant[] {
     out.push({
       id: str(raw.id, 40) || `var_${Math.random().toString(36).slice(2, 10)}`,
       naziv,
-      boja: hexColor(raw.boja) || "#CCCCCC",
     });
   }
   return out;

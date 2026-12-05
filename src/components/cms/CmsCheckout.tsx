@@ -118,7 +118,7 @@ export default function CmsCheckout({
       bundleId: aktivanPaket?.id,
       upsellChecked: Boolean(upsell && upsellChecked),
       shippingPrice: DELIVERY,
-      note: varijanta ? `Boja: ${varijanta.naziv}` : undefined,
+      note: varijanta ? `Varijanta: ${varijanta.naziv}` : undefined,
     });
 
     if (res.ok) {

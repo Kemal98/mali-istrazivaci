@@ -84,10 +84,11 @@ export interface Hero {
    */
   oskudicaPoruke?: string[];
   /**
-   * Varijante (npr. boja — "Plava (za dječake)" / "Roza (za djevojčice)").
-   * Kupac bira TAČNO JEDNU na stranici (vidi VariantPicker.tsx) — izbor
-   * ide u napomenu narudžbe (orders.note), ne utiče na cijenu/zalihe.
-   * Prazno/jedna stavka = picker se ne prikazuje.
+   * Varijante — čisto tekstualne opcije (npr. "Za dječaka" / "Za
+   * djevojčicu"), BEZ boje/kružića. Kupac bira TAČNO JEDNU na stranici
+   * (vidi VariantPicker.tsx) — izbor ide u napomenu narudžbe
+   * (orders.note), ne utiče na cijenu/zalihe. Prazno/jedna stavka =
+   * picker se ne prikazuje (admin ga uključuje samo kad stvarno treba).
    */
   varijante?: ProductVariant[];
 }
@@ -95,8 +96,6 @@ export interface Hero {
 export interface ProductVariant {
   id: string;
   naziv: string;
-  /** Hex boja za kružić pored naziva — "" = siva zadana boja. */
-  boja: string;
 }
 
 export interface Seo {
@@ -296,7 +295,6 @@ export function novaVarijanta(): ProductVariant {
   return {
     id: `var_${Math.random().toString(36).slice(2, 10)}`,
     naziv: "",
-    boja: "#CCCCCC",
   };
 }
 
