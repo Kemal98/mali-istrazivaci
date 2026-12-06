@@ -1013,6 +1013,14 @@ body:has(.home-page-root){padding-bottom:0}
 .dawn-modal-price-new{color:var(--red)}
 .dawn-modal-qty{display:flex;align-items:center;justify-content:space-between;
   margin-bottom:20px;font-weight:700;font-size:.92rem}
+/* lista količina po varijanti — kompaktnije od obične (jedne) količine,
+   da dvije-tri varijante zajedno ne zauzmu pola ekrana */
+.dawn-modal-varijante{margin-bottom:16px}
+.dawn-modal-varijante .dawn-modal-qty{margin-bottom:8px;font-size:.88rem}
+.dawn-modal-varijante .dawn-modal-qty:last-child{margin-bottom:0}
+.dawn-modal-varijante .dawn-qty{border-width:1px}
+.dawn-modal-varijante .dawn-qty button{width:30px;height:30px;font-size:.85rem}
+.dawn-modal-varijante .dawn-qty-val{min-width:22px;font-size:.88rem}
 .dawn-modal-delivery{display:flex;align-items:center;gap:10px;background:#FAFAFA;
   border-radius:6px;padding:12px 14px;font-size:.85rem;font-weight:600;color:#333;
   margin-bottom:16px}
