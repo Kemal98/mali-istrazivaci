@@ -83,7 +83,7 @@ export default async function RotirajuceZveckePage() {
       <DawnQtyProvider>
         <BookCheckoutModalProvider>
           <BundleProvider initial={pocetniPaket}>
-          <VariantProvider initial={null}>
+          <VariantProvider>
             <DawnHeader />
             <div className="dawn-intro">
               <div className="dawn-intro-media">

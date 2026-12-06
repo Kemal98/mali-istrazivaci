@@ -5,11 +5,12 @@ import { novaVarijanta, type ProductVariant } from "@/lib/cms/types";
 
 /**
  * Varijante proizvoda — čisto tekstualne opcije (npr. "Za dječaka" /
- * "Za djevojčicu"), BEZ boje. Kupac bira TAČNO JEDNU u formi za
- * narudžbu (vidi CmsCheckout.tsx), izbor ide u napomenu narudžbe. Ne
- * utiče na cijenu ni zalihe — čisto obilježavanje izbora za
- * pripremu/slanje. Isti vizuelni obrazac kao PaketiEditor.tsx (↑↓✕ +
- * "DODAJ"), samo bez cijene/količine/boje.
+ * "Za djevojčicu"), BEZ boje. Kupac u formi za narudžbu (vidi
+ * CmsCheckout.tsx) bira KOLIČINU PO SVAKOJ (može kombinovati, npr. 1+1
+ * u istoj narudžbi) — izbor ide u napomenu narudžbe. Ne utiče na
+ * cijenu ni zalihe — čisto obilježavanje za pripremu/slanje. Isti
+ * vizuelni obrazac kao PaketiEditor.tsx (↑↓✕ + "DODAJ"), samo bez
+ * cijene/količine/boje.
  */
 export default function VarijanteEditor({
   varijante,
@@ -36,11 +37,11 @@ export default function VarijanteEditor({
     <div className="adm-card">
       <div className="adm-card-title">Varijante</div>
       <p className="adm-hint" style={{ margin: "10px 0" }}>
-        Kupac u formi za narudžbu (gdje upisuje ime/adresu) MORA izabrati
-        TAČNO JEDNU varijantu (npr. "Za dječaka" / "Za djevojčicu") prije
-        slanja — izbor se upisuje u napomenu narudžbe, ne utiče na cijenu
-        ni zalihe. Koristi samo kad stvarno treba — manje od 2 varijante =
-        birač se ne prikazuje.
+        Kupac u formi za narudžbu bira KOLIČINU po svakoj varijanti (npr.
+        "Za dječaka" / "Za djevojčicu") — može poručiti i kombinaciju (npr.
+        1+1) u istoj narudžbi. Izbor se upisuje u napomenu narudžbe, ne
+        utiče na cijenu ni zalihe. Koristi samo kad stvarno treba — manje
+        od 2 varijante = birač se ne prikazuje.
       </p>
 
       {varijante.map((v, i) => (

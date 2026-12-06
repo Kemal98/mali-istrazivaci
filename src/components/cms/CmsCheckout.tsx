@@ -50,7 +50,7 @@ export default function CmsCheckout({
   const { qty, setQty } = useDawnQty();
   const { open, setOpen } = useBookCheckoutModal();
   const { bundle } = useBundle();
-  const { varijanta, setVarijanta } = useVariant();
+  const { quantities, setQuantity } = useVariant();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(false);
   const [varijantaError, setVarijantaError] = useState(false);
@@ -64,16 +64,33 @@ export default function CmsCheckout({
   // ne iz običnog birača količine — server ionako preračuna iz baze
   // (vidi createOrder u service.ts), ovo je samo za prikaz kupcu.
   const aktivanPaket = paketi.length > 0 ? bundle : null;
+  // Kad proizvod ima 2+ varijante (npr. "za dječaka"/"za djevojčicu"),
+  // kupac bira KOLIČINU PO SVAKOJ — može poručiti i kombinaciju (1+1) u
+  // istoj narudžbi, ne bira se samo jedna opcija. Zamjenjuje obični
+  // birač količine (kao i paketi, samo paketi imaju prioritet ako su
+  // oba nekim slučajem uključena).
+  const varijanteAktivne = varijante.length > 1 && !aktivanPaket;
+  const varijantaTotal = varijante.reduce((s, v) => s + (quantities[v.id] ?? 0), 0);
+  const varijanteNote = varijante
+    .filter((v) => (quantities[v.id] ?? 0) > 0)
+    .map((v) => `${quantities[v.id]}x ${v.naziv}`)
+    .join(", ");
   // prikazCijena je cijena PO KOMADU (prikazuje se iznad birača količine,
   // uz precrtanu staru cijenu) — total ispod MORA pomnožiti sa stvarnom
   // količinom kad paket nije aktivan, inače dugme/fbq/ "/hvala" pokazuju
   // cijenu kao da je naručen samo 1 komad bez obzira na birač (bug
   // prijavljen 2026-11-11 — total nikad nije množio sa qty).
   const prikazCijena = aktivanPaket ? aktivanPaket.cijena : cijena;
-  const efektivnaKolicina = aktivanPaket ? aktivanPaket.kolicina : qty;
+  const efektivnaKolicina = aktivanPaket
+    ? aktivanPaket.kolicina
+    : varijanteAktivne
+    ? varijantaTotal
+    : qty;
   const upsellDodatak = upsell && upsellChecked ? upsell.cijena : 0;
   const total =
-    (aktivanPaket ? aktivanPaket.cijena : cijena * qty) + DELIVERY + upsellDodatak;
+    (aktivanPaket ? aktivanPaket.cijena : cijena * efektivnaKolicina) +
+    DELIVERY +
+    upsellDodatak;
 
   useEffect(() => {
     if (!open) return;
@@ -88,10 +105,19 @@ export default function CmsCheckout({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // Default: 1 komad prve varijante, da kupac ne kreće od "0 KM" prije
+  // nego što uopšte klikne nešto — i dalje može slobodno izmijeniti.
+  useEffect(() => {
+    if (!varijanteAktivne || varijantaTotal > 0) return;
+    const prva = varijante[0];
+    if (prva) setQuantity(prva.id, 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [varijanteAktivne]);
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    if (varijante.length > 1 && !varijanta) {
+    if (varijanteAktivne && varijantaTotal < 1) {
       setVarijantaError(true);
       return;
     }
@@ -129,7 +155,7 @@ export default function CmsCheckout({
       bundleId: aktivanPaket?.id,
       upsellChecked: Boolean(upsell && upsellChecked),
       shippingPrice: DELIVERY,
-      note: varijanta ? `Varijanta: ${varijanta.naziv}` : undefined,
+      note: varijanteNote ? `Varijante: ${varijanteNote}` : undefined,
     });
 
     if (res.ok) {
@@ -183,8 +209,8 @@ export default function CmsCheckout({
                 <b>{naziv}</b>
                 {aktivanPaket ? (
                   <span>{aktivanPaket.naziv}</span>
-                ) : varijanta ? (
-                  <span>{varijanta.naziv}</span>
+                ) : varijanteNote ? (
+                  <span>{varijanteNote}</span>
                 ) : podnaslov ? (
                   <span>{podnaslov}</span>
                 ) : null}
@@ -201,7 +227,41 @@ export default function CmsCheckout({
               </div>
             </div>
 
-            {aktivanPaket ? null : (
+            {aktivanPaket ? null : varijanteAktivne ? (
+              <div className="dawn-modal-varijante">
+                {varijante.map((v) => {
+                  const q = quantities[v.id] ?? 0;
+                  return (
+                    <div className="dawn-modal-qty" key={v.id}>
+                      <span>{v.naziv}</span>
+                      <div className="dawn-qty" role="group" aria-label={v.naziv}>
+                        <button
+                          type="button"
+                          onClick={() => setQuantity(v.id, q - 1)}
+                          aria-label={`Smanji: ${v.naziv}`}
+                        >
+                          −
+                        </button>
+                        <span className="dawn-qty-val">{q}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuantity(v.id, q + 1);
+                            setVarijantaError(false);
+                          }}
+                          aria-label={`Povećaj: ${v.naziv}`}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+                {varijantaError ? (
+                  <p className="dawn-checkout-error">Izaberi bar jedan komad.</p>
+                ) : null}
+              </div>
+            ) : (
               <div className="dawn-modal-qty">
                 <span>Količina</span>
                 <div className="dawn-qty" role="group" aria-label="Količina">
@@ -213,34 +273,6 @@ export default function CmsCheckout({
             )}
 
             <form onSubmit={handleSubmit} className="dawn-checkout-fields">
-              {varijante.length > 1 ? (
-                <div className="dawn-field">
-                  <label>Za koga naručujete? *</label>
-                  <div className="dawn-varijante" role="radiogroup" aria-label="Za koga naručujete">
-                    {varijante.map((v) => {
-                      const active = varijanta?.id === v.id;
-                      return (
-                        <button
-                          key={v.id}
-                          type="button"
-                          className={`dawn-varijanta${active ? " is-active" : ""}`}
-                          aria-pressed={active}
-                          onClick={() => {
-                            setVarijanta(v);
-                            setVarijantaError(false);
-                          }}
-                        >
-                          {v.naziv}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {varijantaError ? (
-                    <p className="dawn-checkout-error">Izaberi opciju prije slanja narudžbe.</p>
-                  ) : null}
-                </div>
-              ) : null}
-
               <div className="dawn-field-row">
                 <div className="dawn-field">
                   <label htmlFor="ime">Ime *</label>
