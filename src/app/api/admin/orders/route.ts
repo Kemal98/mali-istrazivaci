@@ -17,6 +17,7 @@ export async function POST(request: Request) {
     shippingPrice: Number(body.shippingPrice ?? 0),
     note: body.note ? String(body.note) : "",
     channel: body.channel ? String(body.channel) : "messenger",
+    orderDate: body.orderDate ? String(body.orderDate) : undefined,
   });
 
   if (!res.ok) {

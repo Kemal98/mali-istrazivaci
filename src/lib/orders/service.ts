@@ -10,6 +10,7 @@ import {
   recentOrderCount,
 } from "./repo";
 import { looksLikeBHPhone, normalizePhone } from "./phone";
+import { sarajevoToIso } from "./importer";
 import { payloadFromOrder, sendToSheet } from "./sheets";
 import type { CreateOrderInput, Order } from "./types";
 
@@ -297,6 +298,31 @@ export interface CreateManualOrderInput {
   note?: string;
   /** npr. "messenger", "viber", "telefon" — ide u utm_source, pa se vidi kao poseban kanal u statistici. */
   channel?: string;
+  /**
+   * Datum kad je narudžba STVARNO primljena na Messengeru/Viberu/telefonu
+   * ("YYYY-MM-DD", kalendarski dan po Sarajevu) — admin je često upisuje
+   * u sistem kasnije nego što je stigla. Kad je upisan, narudžba se
+   * bilježi pod TIM danom (vrijeme u danu = trenutno, sat kad se unosi),
+   * a ne pod danom unosa, pa se tačno pojavljuje u dnevnim statistikama.
+   * Prazno/nema = koristi se sadašnji trenutak (kao do sad).
+   */
+  orderDate?: string;
+}
+
+/** "YYYY-MM-DD" (kalendarski dan po Sarajevu) + trenutno doba dana -> ISO. */
+function orderDateToIso(dateStr: string): string | null {
+  const m = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const now = new Date();
+  const fmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Sarajevo",
+    hour12: false,
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  });
+  const parts = fmt.formatToParts(now);
+  const g = (t: string) => Number(parts.find((x) => x.type === t)?.value ?? 0);
+  const [, y, mo, d] = m;
+  return sarajevoToIso(Number(y), Number(mo), Number(d), g("hour"), g("minute"), g("second"));
 }
 
 export async function createManualOrder(
@@ -341,6 +367,7 @@ export async function createManualOrder(
   const costTotal = Math.round(costPrice * quantity * 100) / 100;
 
   const channel = clean(raw.channel, 40) || "messenger";
+  const createdAt = raw.orderDate ? orderDateToIso(raw.orderDate) ?? undefined : undefined;
   const order = await insertOrder({
     customerName,
     phone,
@@ -369,6 +396,7 @@ export async function createManualOrder(
     idempotencyKey: `admin_${globalThis.crypto.randomUUID()}`,
     clientIp: "",
     source: "manual",
+    createdAt,
   });
 
   if (productId) await consumeFifo(productId, order.id, quantity);

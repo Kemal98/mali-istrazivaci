@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { SelectField, TextField, NumberField } from "./fields";
+import { SelectField, TextField, NumberField, DateField } from "./fields";
 
 const CHANNELS = [
   { value: "messenger", label: "Messenger" },
@@ -12,6 +12,10 @@ const CHANNELS = [
 ];
 
 const DELIVERY = 10;
+
+function danasSarajevo(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Sarajevo" });
+}
 
 /**
  * Narudžba primljena van sajta (Messenger, Viber, telefon) — admin je
@@ -39,6 +43,7 @@ export default function AddOrderButton({
   const [shippingPrice, setShippingPrice] = useState<number | null>(DELIVERY);
   const [channel, setChannel] = useState("messenger");
   const [note, setNote] = useState("");
+  const [orderDate, setOrderDate] = useState(danasSarajevo());
 
   function pickProduct(id: string) {
     setProductId(id);
@@ -53,6 +58,7 @@ export default function AddOrderButton({
     setCity("");
     setQuantity(1);
     setNote("");
+    setOrderDate(danasSarajevo());
   }
 
   async function create() {
@@ -90,6 +96,7 @@ export default function AddOrderButton({
         shippingPrice: shippingPrice ?? 0,
         channel,
         note: note.trim(),
+        orderDate,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -129,6 +136,13 @@ export default function AddOrderButton({
               value={channel}
               onChange={setChannel}
               options={CHANNELS}
+            />
+
+            <DateField
+              label="Datum narudžbe (kad je stigla na Messenger/Viber)"
+              value={orderDate}
+              onChange={setOrderDate}
+              hint="Ako je unosiš kasnije nego što je stigla, upiši pravi dan — narudžba će se računati u statistici na taj dan, ne na dan unosa."
             />
 
             <SelectField

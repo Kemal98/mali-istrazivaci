@@ -153,7 +153,7 @@ export function parseMoney(v: string): number | null {
  * pogrešan dan. Ovdje se offset za Europe/Sarajevo izračuna za taj
  * konkretan datum (ispravno i za zimsko i za ljetno vrijeme).
  */
-function sarajevoToIso(
+export function sarajevoToIso(
   y: number, mo: number, d: number, h: number, mi: number, se: number
 ): string {
   const asUtc = Date.UTC(y, mo - 1, d, h, mi, se);
