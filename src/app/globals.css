@@ -813,8 +813,8 @@ body:has(.home-page-root){padding-bottom:0}
 .dawn-paket-cijena-new{font-size:1.25rem;font-weight:800;color:var(--ink)}
 .dawn-paket[data-active="true"] .dawn-paket-cijena-new{color:var(--red)}
 
-/* birač varijante (tekstualne opcije) — kupac mora izabrati tačno jednu prije narudžbe */
-.dawn-varijante{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:16px}
+/* birač varijante (tekstualne opcije) u formi za narudžbu — kupac mora izabrati tačno jednu prije slanja */
+.dawn-varijante{display:flex;flex-wrap:wrap;gap:8px}
 .dawn-varijanta{padding:8px 16px;border-radius:999px;
   border:2px solid #E5E5E5;background:#fff;cursor:pointer;font-size:.88rem;font-weight:600;
   color:var(--ink);transition:border-color .15s}

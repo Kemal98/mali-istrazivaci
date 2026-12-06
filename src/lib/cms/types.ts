@@ -85,8 +85,8 @@ export interface Hero {
   oskudicaPoruke?: string[];
   /**
    * Varijante — čisto tekstualne opcije (npr. "Za dječaka" / "Za
-   * djevojčicu"), BEZ boje/kružića. Kupac bira TAČNO JEDNU na stranici
-   * (vidi VariantPicker.tsx) — izbor ide u napomenu narudžbe
+   * djevojčicu"), BEZ boje/kružića. Kupac bira TAČNO JEDNU u formi za
+   * narudžbu (vidi CmsCheckout.tsx) — izbor ide u napomenu narudžbe
    * (orders.note), ne utiče na cijenu/zalihe. Prazno/jedna stavka =
    * picker se ne prikazuje (admin ga uključuje samo kad stvarno treba).
    */

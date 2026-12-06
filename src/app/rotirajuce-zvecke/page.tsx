@@ -77,14 +77,13 @@ export default async function RotirajuceZveckePage() {
     : [];
   const aktivniPaketi = p.publishedPaketiAktivni ? p.publishedPaketi ?? [] : [];
   const pocetniPaket = aktivniPaketi.find((b) => b.istaknut) ?? aktivniPaketi[0] ?? null;
-  const pocetnaVarijanta = hero.varijante && hero.varijante.length > 0 ? hero.varijante[0] : null;
 
   return (
     <div className="dawn-page">
       <DawnQtyProvider>
         <BookCheckoutModalProvider>
           <BundleProvider initial={pocetniPaket}>
-          <VariantProvider initial={pocetnaVarijanta}>
+          <VariantProvider initial={null}>
             <DawnHeader />
             <div className="dawn-intro">
               <div className="dawn-intro-media">
@@ -111,6 +110,7 @@ export default async function RotirajuceZveckePage() {
                 podnaslov={hero.naslovLinija2}
                 productId={p.id}
                 paketi={aktivniPaketi}
+                varijante={hero.varijante ?? []}
               />
             ) : null}
             <DawnFooter />

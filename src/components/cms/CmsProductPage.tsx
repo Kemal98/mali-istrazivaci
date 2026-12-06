@@ -59,7 +59,6 @@ export default async function CmsProductPage({
   const aktivniPaketi = paketiAktivni ? paketi : [];
   const pocetniPaket =
     aktivniPaketi.find((p) => p.istaknut) ?? aktivniPaketi[0] ?? null;
-  const pocetnaVarijanta = hero.varijante && hero.varijante.length > 0 ? hero.varijante[0] : null;
   const socialProofReviews = socialProofAktivno
     ? reviews.filter((r) => r.featuredProductPage)
     : [];
@@ -68,7 +67,7 @@ export default async function CmsProductPage({
       <DawnQtyProvider>
         <BookCheckoutModalProvider>
           <BundleProvider initial={pocetniPaket}>
-          <VariantProvider initial={pocetnaVarijanta}>
+          <VariantProvider initial={null}>
             <DawnHeader />
             <div className="dawn-intro">
               <div className="dawn-intro-media">
@@ -97,6 +96,7 @@ export default async function CmsProductPage({
                 productId={productId}
                 paketi={aktivniPaketi}
                 upsell={upsell}
+                varijante={hero.varijante ?? []}
               />
             ) : null}
             <DawnFooter />

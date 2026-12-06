@@ -1,7 +1,6 @@
 import BookOrderTrigger from "@/components/BookOrderTrigger";
 import HeroGallery from "./HeroGallery";
 import PaketiPicker from "./PaketiPicker";
-import VariantPicker from "./VariantPicker";
 import RichText from "./RichText";
 import SocialProofCard from "./SocialProofCard";
 import type { Hero, ProductBundle, Review, SocialProofPozicija } from "@/lib/cms/types";
@@ -117,10 +116,6 @@ export default function CmsHero({
               </span>
             ) : null}
           </div>
-        ) : null}
-
-        {hero.varijante && hero.varijante.length > 1 ? (
-          <VariantPicker varijante={hero.varijante} />
         ) : null}
 
         {oskudicaPoruka ? <p className="dawn-oskudica">⚡ {oskudicaPoruka}</p> : null}

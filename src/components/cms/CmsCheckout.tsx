@@ -7,7 +7,7 @@ import { useDawnQty } from "@/components/DawnQtyContext";
 import { useBookCheckoutModal } from "@/components/BookCheckoutModalContext";
 import { useBundle } from "@/components/BundleContext";
 import { useVariant } from "@/components/VariantContext";
-import type { ProductBundle, ResolvedUpsell } from "@/lib/cms/types";
+import type { ProductBundle, ProductVariant, ResolvedUpsell } from "@/lib/cms/types";
 
 declare global {
   interface Window {
@@ -31,6 +31,7 @@ export default function CmsCheckout({
   productId,
   paketi = [],
   upsell = null,
+  varijante = [],
 }: {
   naziv: string;
   cijena: number;
@@ -42,14 +43,17 @@ export default function CmsCheckout({
   paketi?: ProductBundle[];
   /** Cross-sell checkbox "Dodaj i X za +Y KM" — null = ne prikazuje se ništa, kao do sad. */
   upsell?: ResolvedUpsell | null;
+  /** Varijante (npr. "Za dječaka"/"Za djevojčicu") — kupac bira OVDJE, u formi, prije slanja narudžbe. */
+  varijante?: ProductVariant[];
 }) {
   const router = useRouter();
   const { qty, setQty } = useDawnQty();
   const { open, setOpen } = useBookCheckoutModal();
   const { bundle } = useBundle();
-  const { varijanta } = useVariant();
+  const { varijanta, setVarijanta } = useVariant();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(false);
+  const [varijantaError, setVarijantaError] = useState(false);
   const [upsellChecked, setUpsellChecked] = useState(false);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   // Jedan ključ po otvorenoj formi: dupli klik ili retry šalju isti
@@ -86,6 +90,13 @@ export default function CmsCheckout({
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    if (varijante.length > 1 && !varijanta) {
+      setVarijantaError(true);
+      return;
+    }
+    setVarijantaError(false);
+
     setSubmitting(true);
     setError(false);
 
@@ -202,6 +213,34 @@ export default function CmsCheckout({
             )}
 
             <form onSubmit={handleSubmit} className="dawn-checkout-fields">
+              {varijante.length > 1 ? (
+                <div className="dawn-field">
+                  <label>Za koga naručujete? *</label>
+                  <div className="dawn-varijante" role="radiogroup" aria-label="Za koga naručujete">
+                    {varijante.map((v) => {
+                      const active = varijanta?.id === v.id;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          className={`dawn-varijanta${active ? " is-active" : ""}`}
+                          aria-pressed={active}
+                          onClick={() => {
+                            setVarijanta(v);
+                            setVarijantaError(false);
+                          }}
+                        >
+                          {v.naziv}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {varijantaError ? (
+                    <p className="dawn-checkout-error">Izaberi opciju prije slanja narudžbe.</p>
+                  ) : null}
+                </div>
+              ) : null}
+
               <div className="dawn-field-row">
                 <div className="dawn-field">
                   <label htmlFor="ime">Ime *</label>
