@@ -1013,14 +1013,24 @@ body:has(.home-page-root){padding-bottom:0}
 .dawn-modal-price-new{color:var(--red)}
 .dawn-modal-qty{display:flex;align-items:center;justify-content:space-between;
   margin-bottom:20px;font-weight:700;font-size:.92rem}
-/* lista količina po varijanti — kompaktnije od obične (jedne) količine,
-   da dvije-tri varijante zajedno ne zauzmu pola ekrana */
-.dawn-modal-varijante{margin-bottom:16px}
-.dawn-modal-varijante .dawn-modal-qty{margin-bottom:8px;font-size:.88rem}
-.dawn-modal-varijante .dawn-modal-qty:last-child{margin-bottom:0}
-.dawn-modal-varijante .dawn-qty{border-width:1px}
-.dawn-modal-varijante .dawn-qty button{width:30px;height:30px;font-size:.85rem}
-.dawn-modal-varijante .dawn-qty-val{min-width:22px;font-size:.88rem}
+/* lista količina po varijanti — zbijeno u jednu kartu sa tankim
+   linijama između redova (umjesto da svaka varijanta ponavlja isti
+   veliki birač količine kao da je zasebna sekcija) */
+.dawn-modal-varijante-wrap{margin-bottom:20px}
+.dawn-modal-varijante-naslov{font-weight:700;font-size:.78rem;letter-spacing:.02em;
+  text-transform:uppercase;color:#888;margin:0 0 8px}
+.dawn-modal-varijante{border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;background:#FAFAFA}
+.dawn-modal-varijante .dawn-modal-qty{margin:0;padding:10px 14px;
+  font-size:.9rem;font-weight:600}
+.dawn-modal-varijante .dawn-modal-qty:not(:last-child){border-bottom:1px solid var(--line)}
+.dawn-modal-varijante .dawn-qty{border:1.5px solid #D8D8D8;border-radius:999px;
+  margin-bottom:0;background:#fff}
+.dawn-modal-varijante .dawn-qty button{width:28px;height:28px;font-size:.95rem;
+  font-weight:700;color:#555}
+.dawn-modal-varijante .dawn-qty button:hover{color:var(--red)}
+.dawn-modal-varijante .dawn-qty-val{min-width:20px;font-size:.88rem}
+.dawn-modal-varijante-wrap .dawn-checkout-error{margin:8px 0 0}
 .dawn-modal-delivery{display:flex;align-items:center;gap:10px;background:#FAFAFA;
   border-radius:6px;padding:12px 14px;font-size:.85rem;font-weight:600;color:#333;
   margin-bottom:16px}

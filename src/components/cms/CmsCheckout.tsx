@@ -228,35 +228,38 @@ export default function CmsCheckout({
             </div>
 
             {aktivanPaket ? null : varijanteAktivne ? (
-              <div className="dawn-modal-varijante">
-                {varijante.map((v) => {
-                  const q = quantities[v.id] ?? 0;
-                  return (
-                    <div className="dawn-modal-qty" key={v.id}>
-                      <span>{v.naziv}</span>
-                      <div className="dawn-qty" role="group" aria-label={v.naziv}>
-                        <button
-                          type="button"
-                          onClick={() => setQuantity(v.id, q - 1)}
-                          aria-label={`Smanji: ${v.naziv}`}
-                        >
-                          −
-                        </button>
-                        <span className="dawn-qty-val">{q}</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setQuantity(v.id, q + 1);
-                            setVarijantaError(false);
-                          }}
-                          aria-label={`Povećaj: ${v.naziv}`}
-                        >
-                          +
-                        </button>
+              <div className="dawn-modal-varijante-wrap">
+                <p className="dawn-modal-varijante-naslov">Izaberi količinu</p>
+                <div className="dawn-modal-varijante">
+                  {varijante.map((v) => {
+                    const q = quantities[v.id] ?? 0;
+                    return (
+                      <div className="dawn-modal-qty" key={v.id}>
+                        <span>{v.naziv}</span>
+                        <div className="dawn-qty" role="group" aria-label={v.naziv}>
+                          <button
+                            type="button"
+                            onClick={() => setQuantity(v.id, q - 1)}
+                            aria-label={`Smanji: ${v.naziv}`}
+                          >
+                            −
+                          </button>
+                          <span className="dawn-qty-val">{q}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQuantity(v.id, q + 1);
+                              setVarijantaError(false);
+                            }}
+                            aria-label={`Povećaj: ${v.naziv}`}
+                          >
+                            +
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
                 {varijantaError ? (
                   <p className="dawn-checkout-error">Izaberi bar jedan komad.</p>
                 ) : null}
