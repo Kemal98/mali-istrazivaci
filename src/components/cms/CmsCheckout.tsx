@@ -32,6 +32,7 @@ export default function CmsCheckout({
   paketi = [],
   upsell = null,
   varijante = [],
+  trazitiGodine = false,
 }: {
   naziv: string;
   cijena: number;
@@ -45,6 +46,8 @@ export default function CmsCheckout({
   upsell?: ResolvedUpsell | null;
   /** Varijante (npr. "Za dječaka"/"Za djevojčicu") — kupac bira OVDJE, u formi, prije slanja narudžbe. */
   varijante?: ProductVariant[];
+  /** Traži broj godina djeteta — obavezno polje u formi, ide u napomenu narudžbe. */
+  trazitiGodine?: boolean;
 }) {
   const router = useRouter();
   const { qty, setQty } = useDawnQty();
@@ -54,6 +57,7 @@ export default function CmsCheckout({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(false);
   const [varijantaError, setVarijantaError] = useState(false);
+  const [godineError, setGodineError] = useState(false);
   const [upsellChecked, setUpsellChecked] = useState(false);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   // Jedan ključ po otvorenoj formi: dupli klik ili retry šalju isti
@@ -123,11 +127,19 @@ export default function CmsCheckout({
     }
     setVarijantaError(false);
 
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    const godine = String(formData.get("godine") || "").trim();
+
+    if (trazitiGodine && !godine) {
+      setGodineError(true);
+      return;
+    }
+    setGodineError(false);
+
     setSubmitting(true);
     setError(false);
 
-    const form = e.currentTarget;
-    const formData = new FormData(form);
     const ime = `${formData.get("ime") || ""} ${
       formData.get("prezime") || ""
     }`.trim();
@@ -155,7 +167,13 @@ export default function CmsCheckout({
       bundleId: aktivanPaket?.id,
       upsellChecked: Boolean(upsell && upsellChecked),
       shippingPrice: DELIVERY,
-      note: varijanteNote ? `Varijante: ${varijanteNote}` : undefined,
+      note:
+        [
+          varijanteNote ? `Varijante: ${varijanteNote}` : "",
+          trazitiGodine && godine ? `Godine djeteta: ${godine}` : "",
+        ]
+          .filter(Boolean)
+          .join(" | ") || undefined,
     });
 
     if (res.ok) {
@@ -298,6 +316,25 @@ export default function CmsCheckout({
                 <label htmlFor="grad">Mjesto *</label>
                 <input type="text" id="grad" name="grad" required placeholder="Sarajevo" />
               </div>
+
+              {trazitiGodine ? (
+                <div className="dawn-field">
+                  <label htmlFor="godine">Godine vašeg mališana *</label>
+                  <input
+                    type="number"
+                    id="godine"
+                    name="godine"
+                    min={0}
+                    max={18}
+                    required
+                    placeholder="npr. 3"
+                    onChange={() => setGodineError(false)}
+                  />
+                  {godineError ? (
+                    <p className="dawn-checkout-error">Upiši godine djeteta.</p>
+                  ) : null}
+                </div>
+              ) : null}
 
               {upsell ? (
                 <label className="upsell">

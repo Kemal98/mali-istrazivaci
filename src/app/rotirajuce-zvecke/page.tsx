@@ -111,6 +111,7 @@ export default async function RotirajuceZveckePage() {
                 productId={p.id}
                 paketi={aktivniPaketi}
                 varijante={hero.varijante ?? []}
+                trazitiGodine={Boolean(hero.trazitiGodineDjeteta)}
               />
             ) : null}
             <DawnFooter />

@@ -730,6 +730,21 @@ export default function ProductEditor({
           <hr style={{ border: "none", borderTop: "1px solid #e3e5e9", margin: "14px 0" }} />
 
           <Toggle
+            label="Traži broj godina djeteta u formi za narudžbu"
+            value={Boolean(draft.hero.trazitiGodineDjeteta)}
+            onChange={(v) => patchHero({ trazitiGodineDjeteta: v })}
+          />
+          {draft.hero.trazitiGodineDjeteta ? (
+            <p className="adm-hint">
+              Dodaje obavezno polje "Godine vašeg mališana" u formu za
+              narudžbu. Upisani broj ide u napomenu narudžbe, ne utiče na
+              cijenu ni zalihe.
+            </p>
+          ) : null}
+
+          <hr style={{ border: "none", borderTop: "1px solid #e3e5e9", margin: "14px 0" }} />
+
+          <Toggle
             label="Prikaži ocjenu / social proof iznad cijene"
             value={draft.hero.prikaziRating}
             onChange={(v) => patchHero({ prikaziRating: v })}

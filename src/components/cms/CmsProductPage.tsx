@@ -97,6 +97,7 @@ export default async function CmsProductPage({
                 paketi={aktivniPaketi}
                 upsell={upsell}
                 varijante={hero.varijante ?? []}
+                trazitiGodine={Boolean(hero.trazitiGodineDjeteta)}
               />
             ) : null}
             <DawnFooter />

@@ -132,6 +132,7 @@ export function sanitizeHero(v: unknown): Hero {
     stickyCtaTekst: str(raw.stickyCtaTekst, 40),
     oskudicaPoruke: strList(raw.oskudicaPoruke, 10),
     varijante: sanitizeVarijante(raw.varijante),
+    trazitiGodineDjeteta: bool(raw.trazitiGodineDjeteta),
   };
 }
 

@@ -92,6 +92,13 @@ export interface Hero {
    * picker se ne prikazuje (admin ga uključuje samo kad stvarno treba).
    */
   varijante?: ProductVariant[];
+  /**
+   * Traži od kupca broj godina djeteta u formi za narudžbu (npr. za
+   * Montessori setove gdje je bitno za koji uzrast se šalje). Izbor
+   * ide u napomenu narudžbe (orders.note), ne utiče na cijenu/zalihe.
+   * Zadano isključeno — admin uključuje samo kad stvarno treba.
+   */
+  trazitiGodineDjeteta?: boolean;
 }
 
 export interface ProductVariant {
