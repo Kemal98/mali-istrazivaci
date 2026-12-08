@@ -8,16 +8,16 @@ export default async function HomePosebnePonude() {
   if (items.length === 0) return null;
 
   return (
-    <section id="posebne-ponude">
+    <section id="posebne-ponude" className={styles.festiveSection}>
       <div className={styles.wrap}>
-        <span className={styles.kicker}>Akcija</span>
-        <h2 className={styles.sectionTitle}>Posebne ponude za male istraživače</h2>
+        <span className={styles.festiveKicker}>🎁 Novogodišnja akcija</span>
+        <h2 className={styles.sectionTitle}>🎄 Novogodišnji popusti</h2>
         <p className={styles.sectionSub}>
           Stvarna sniženja i paketne ponude — automatski, bez izmišljenih popusta.
         </p>
         <div className={styles.grid}>
           {items.map((p) => (
-            <ProductCard key={p.id} product={p} />
+            <ProductCard key={p.id} product={p} festive />
           ))}
         </div>
       </div>

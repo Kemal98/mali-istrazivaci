@@ -47,7 +47,7 @@ export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
 export const HOME_SECTION_LABELS: Record<HomeSectionKey, string> = {
   kategorije: "Kupuj po kategoriji",
   hitProizvodi: "Hit proizvodi",
-  posebnePonude: "Posebne ponude",
+  posebnePonude: "Posebne ponude (sad: 🎄 Novogodišnji popusti)",
   proizvodi: "Svi proizvodi",
   whyUs: "Kupovina bez komplikacija",
   ourStory: "Naša priča",

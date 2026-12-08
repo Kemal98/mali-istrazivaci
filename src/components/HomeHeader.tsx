@@ -5,6 +5,7 @@ import Link from "next/link";
 import styles from "./Home.module.css";
 
 const LINKS = [
+  { href: "#posebne-ponude", label: "🎄 Novogodišnji popusti" },
   { href: "#proizvodi", label: "Proizvodi" },
   { href: "#kategorije", label: "Kategorije" },
   { href: "#nasa-prica", label: "O nama" },
@@ -45,7 +46,7 @@ export default function HomeHeader() {
   return (
     <>
       <div className={styles.announce}>
-        Dostava širom BiH (2–3 radna dana, 10 KM) · Plaćanje pouzećem · 14 dana povrat
+        🎄 Novogodišnji popusti · Dostava širom BiH · Plaćanje pouzećem · 14 dana povrat
       </div>
 
       <header className={styles.header}>

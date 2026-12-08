@@ -22,6 +22,8 @@
   --h-yellow: #f5b800; /* = --yellow iz globals.css */
   --h-red: #dc2626;
   --h-pink: #e0407f; /* samo za kartice proizvoda, po referentnom screenshotu */
+  --h-xmas-green: #146b3a; /* sezonski akcenat — novogodišnji popusti, vidi .festive* niže */
+  --h-xmas-green-d: #0d4a27;
   --h-r-card: 20px;
   --h-r-pill: 999px;
   --h-sh: 0 10px 28px rgba(43, 33, 23, 0.08);
@@ -74,6 +76,24 @@
   color: var(--h-ink2);
   font-weight: 500;
 }
+
+/* Sezonska "Novogodišnji popusti" sekcija — vidi HomePosebnePonude.tsx */
+.festiveSection {
+  position: relative;
+  background: linear-gradient(180deg, #fdf6ec 0%, #f3ede1 100%);
+  border-top: 1px dashed var(--h-xmas-green);
+  border-bottom: 1px dashed var(--h-xmas-green);
+}
+.festiveKicker {
+  display: block;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--h-xmas-green);
+  margin-bottom: 10px;
+}
 .btnPrimary,
 .btnSecondary {
   display: inline-flex;
@@ -116,7 +136,7 @@
 
 /* 1 — announcement */
 .announce {
-  background: var(--h-orange);
+  background: linear-gradient(90deg, var(--h-xmas-green), var(--h-red));
   color: #fff;
   text-align: center;
   font-weight: 700;
@@ -395,6 +415,19 @@
   top: 14px;
   left: 14px;
   background: #f2791e;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  padding: 6px 12px;
+  border-radius: var(--h-r-pill);
+  z-index: 1;
+}
+.cardFestive {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  background: var(--h-xmas-green);
   color: #fff;
   font-weight: 800;
   font-size: 0.72rem;
