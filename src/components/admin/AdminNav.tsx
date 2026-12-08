@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 const ITEMS = [
   { href: "/admin/dashboard", label: "DASHBOARD", ico: "▦" },
   { href: "/admin/zarada", label: "ZARADA PO DANU", ico: "📈" },
+  { href: "/admin/analitika", label: "ANALITIKA PROIZVODA", ico: "📊" },
   { href: "/admin/orders", label: "NARUDŽBE", ico: "🧾" },
   { href: "/admin/ne-isporuceno", label: "NE ISPORUČENO", ico: "📵" },
   { href: "/admin/kupci", label: "KUPCI", ico: "👤" },

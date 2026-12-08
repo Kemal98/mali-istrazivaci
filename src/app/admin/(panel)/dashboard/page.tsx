@@ -12,7 +12,6 @@ import {
   productAlerts,
   type DayProfit,
 } from "@/lib/orders/profit";
-import { listAllProductNames, fillDayProfit } from "@/lib/orders/productAnalytics";
 import { countUnsynced, listOrders } from "@/lib/orders/repo";
 import { latestCutoffDate } from "@/lib/orders/cutoffs";
 import { shopStats } from "@/lib/orders/dashboard";
@@ -30,8 +29,6 @@ import { STATUS_CLASS, STATUS_LABEL, type OrderStatus } from "@/lib/orders/types
 import DashboardPeriod from "@/components/admin/DashboardPeriod";
 import DanPicker from "@/components/admin/DanPicker";
 import OrdersChart from "@/components/admin/OrdersChart";
-import ProductTrendChart from "@/components/admin/ProductTrendChart";
-import ProductAnalyticsControls from "@/components/admin/ProductAnalyticsControls";
 import ProductProfitTable from "@/components/admin/ProductProfitTable";
 
 export const dynamic = "force-dynamic";
@@ -113,29 +110,6 @@ function resolvePeriod(
   }
 }
 
-type ApPeriodKey = "3d" | "7d" | "30d" | "month" | "all";
-const AP_PERIOD_KEYS: ApPeriodKey[] = ["3d", "7d", "30d", "month", "all"];
-
-/** Period za "Analitika po proizvodu" — nezavisan od glavnog perioda dashboarda gore. */
-function apRangeFor(key: ApPeriodKey, todayStr: string): { from: string; to: string } {
-  const now = new Date();
-  switch (key) {
-    case "3d":
-      return { from: sarajevoDateOnly(new Date(now.getTime() - 2 * 864e5)), to: todayStr };
-    case "30d":
-      return { from: sarajevoDateOnly(new Date(now.getTime() - 29 * 864e5)), to: todayStr };
-    case "month": {
-      const first = new Date(now.getFullYear(), now.getMonth(), 1);
-      return { from: sarajevoDateOnly(first), to: todayStr };
-    }
-    case "all":
-      return { from: "2000-01-01", to: todayStr };
-    case "7d":
-    default:
-      return { from: sarajevoDateOnly(new Date(now.getTime() - 6 * 864e5)), to: todayStr };
-  }
-}
-
 // Potrošnja iz Mete se osvježi u pozadini kad se dashboard otvori (najviše
 // jednom u 10 min), pa brojke nisu stare do dnevnog cron-a u 6:00. Vidi se
 // pri sljedećem učitavanju stranice.
@@ -148,14 +122,7 @@ const km = (v: number) => `${v.toLocaleString("bs-BA")} KM`;
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    period?: string;
-    from?: string;
-    to?: string;
-    dan?: string;
-    apProizvod?: string;
-    apPeriod?: string;
-  }>;
+  searchParams: Promise<{ period?: string; from?: string; to?: string; dan?: string }>;
 }) {
   const sp = await searchParams;
   if (metaConfigured() && Date.now() - lastMetaRefresh > 10 * 60_000) {
@@ -225,36 +192,6 @@ export default async function DashboardPage({
     sarajevoDateOnly(toDate)
   );
   const productDays = [...productDaysMap.entries()] as [string, DayProfit[]][];
-  const apPeriod = (
-    AP_PERIOD_KEYS.includes(sp.apPeriod as ApPeriodKey) ? sp.apPeriod : "7d"
-  ) as ApPeriodKey;
-  const apNames = await listAllProductNames();
-  const apProizvod =
-    sp.apProizvod && apNames.includes(sp.apProizvod)
-      ? sp.apProizvod
-      : products[0]?.productName && apNames.includes(products[0].productName)
-      ? products[0].productName
-      : apNames[0] ?? "";
-  const { from: apFrom, to: apTo } = apRangeFor(apPeriod, todayStr);
-  const apProductDaysMap = apProizvod
-    ? await profitByProductDay(apFrom, apTo)
-    : new Map<string, DayProfit[]>();
-  const apSeries = fillDayProfit(
-    apProductDaysMap.get(apProizvod) ?? [],
-    new Date(`${apFrom}T12:00:00`),
-    new Date(`${apTo}T12:00:00`)
-  ).sort((a, b) => a.day.localeCompare(b.day));
-  const apTotals = apSeries.reduce(
-    (a, d) => ({
-      orders: a.orders + d.orders,
-      revenue: a.revenue + d.revenue,
-      cost: a.cost + d.cost,
-      adSpend: a.adSpend + d.adSpend,
-      profit: a.profit + d.profit,
-    }),
-    { orders: 0, revenue: 0, cost: 0, adSpend: 0, profit: 0 }
-  );
-
   const cities = await topCities(range);
   const sources = await bySource(range);
   const campaigns = await byCampaign(range);
@@ -580,58 +517,6 @@ export default async function DashboardPage({
             <small>{period.cancelled} otkazano</small>
           </div>
         </div>
-      </div>
-
-      {/* ---------- ANALITIKA PO PROIZVODU ---------- */}
-      <div className="adm-card" id="analitika-proizvoda" style={{ scrollMarginTop: 110 }}>
-        <div className="adm-card-title">Analitika po proizvodu</div>
-        <p className="adm-hint" style={{ marginBottom: 14 }}>
-          Izaberi proizvod i period da vidiš kako se baš taj proizvod prodaje
-          dan-po-dan — isti račun zarade kao gore (prihod − nabavna − reklame),
-          samo filtrirano na jedan proizvod.
-        </p>
-        <ProductAnalyticsControls products={apNames} product={apProizvod} period={apPeriod} />
-
-        {apProizvod === "" ? (
-          <p className="adm-hint" style={{ marginTop: 16 }}>
-            Nema proizvoda za prikaz.
-          </p>
-        ) : (
-          <>
-            <div className="adm-kpi-grid" style={{ marginTop: 16 }}>
-              <div className="adm-kpi">
-                <span>Narudžbi</span>
-                <b>{apTotals.orders}</b>
-              </div>
-              <div className="adm-kpi">
-                <span>Prihod</span>
-                <b>{km(apTotals.revenue)}</b>
-              </div>
-              <div className="adm-kpi">
-                <span>Nabavna cijena</span>
-                <b>−{km(apTotals.cost)}</b>
-              </div>
-              <div className="adm-kpi">
-                <span>Potrošeno na reklame</span>
-                <b>−{km(apTotals.adSpend)}</b>
-              </div>
-              <div className="adm-kpi adm-kpi-accent">
-                <span>ČISTA ZARADA</span>
-                <b style={{ color: apTotals.profit >= 0 ? "#148a4b" : "#b3261e" }}>
-                  {km(apTotals.profit)}
-                </b>
-                <small>
-                  {apTotals.revenue > 0
-                    ? `marža ${Math.round((apTotals.profit / apTotals.revenue) * 1000) / 10}%`
-                    : ""}
-                </small>
-              </div>
-            </div>
-            <div style={{ marginTop: 16 }}>
-              <ProductTrendChart data={apSeries} />
-            </div>
-          </>
-        )}
       </div>
 
       {/* ---------- STATUSI ---------- */}
