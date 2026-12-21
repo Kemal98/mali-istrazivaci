@@ -116,11 +116,22 @@ export default function ProductEditor({
   // sekcija šablona (obično "Šta stiže u kutiji") možda skraćena na pola
   // riječi — admin treba to ručno provjeriti/doraditi.
   const [uvozUpozorenje, setUvozUpozorenje] = useState(false);
+  // Isto za slučaj da je scrape sa izvora vratio malo/ništa sadržaja —
+  // Claude onda ispravno ne izmišlja (vidi pravilo u sabloni.ts), pa
+  // stranica ispadne prazna BEZ VIDLJIVE GREŠKE osim ove poruke. Čest
+  // uzrok: izvor blokira automatske pozive (JS-renderovan sadržaj,
+  // AliExpress/Amazon i sl.) — admin tad kopira tekst ručno.
+  const [uvozAiGreska, setUvozAiGreska] = useState("");
+  const [uvozNedostaje, setUvozNedostaje] = useState<string[]>([]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const n = Number(params.get("uvozSlika"));
     if (n > 0) setUvozNajava(n);
     if (params.get("uvozUpozorenje") === "1") setUvozUpozorenje(true);
+    const aiGreska = params.get("uvozAiGreska");
+    if (aiGreska) setUvozAiGreska(aiGreska);
+    const nedostaje = params.get("uvozNedostaje");
+    if (nedostaje) setUvozNedostaje(nedostaje.split(",").filter(Boolean));
   }, []);
 
   const patch = useCallback((p: Partial<Draft>) => {
@@ -380,6 +391,22 @@ export default function ProductEditor({
           Zadnja sekcija u šablonu (obično „Šta stiže u kutiji&rdquo;) je
           možda skraćena na pola riječi — provjeri je i dopuni ručno prije
           objave.
+        </div>
+      ) : null}
+
+      {uvozAiGreska ? (
+        <div className="adm-note adm-note-err">
+          <b>⚠️ AI popunjavanje nije uspjelo:</b> {uvozAiGreska} — stranica je
+          prazan nacrt, popuni je ručno ili probaj uvoz ponovo.
+        </div>
+      ) : null}
+
+      {uvozNedostaje.length > 0 ? (
+        <div className="adm-note adm-note-err">
+          <b>⚠️ Sa izvora nije pročitano dovoljno teksta, pa ovo nije popunjeno:</b>{" "}
+          {uvozNedostaje.join(", ")}. Često znači da izvorna stranica blokira
+          automatsko čitanje ili sadržaj učitava preko JavaScripta — zalijepi
+          tekst ručno (dugme „Popuni iz Claude-a&rdquo; u uređivaču).
         </div>
       ) : null}
 

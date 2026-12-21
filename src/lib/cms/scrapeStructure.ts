@@ -30,6 +30,7 @@ const CONTAINER_SELECTORS = [
   "#tab-description",
   ".product-description",
   ".product__description",
+  ".product-single__description",
   ".product-details__description",
   "[itemprop='description']",
   ".entry-content",

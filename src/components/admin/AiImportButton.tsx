@@ -46,6 +46,10 @@ export default function AiImportButton() {
       }
       const params = new URLSearchParams();
       if (data.truncated) params.set("uvozUpozorenje", "1");
+      if (data.aiError) params.set("uvozAiGreska", String(data.aiError));
+      if (Array.isArray(data.nedostaje) && data.nedostaje.length > 0) {
+        params.set("uvozNedostaje", data.nedostaje.join(","));
+      }
       const q = params.toString() ? `?${params.toString()}` : "";
       router.push(`/admin/products/${data.productId}${q}`);
     } catch {
