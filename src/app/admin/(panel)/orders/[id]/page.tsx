@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getOrder, listEvents } from "@/lib/orders/repo";
+import { getOrder, getReplacementOrder, listEvents } from "@/lib/orders/repo";
+import { listProducts, orderableProducts } from "@/lib/cms/repo";
 import OrderDetail from "@/components/admin/OrderDetail";
 
 export const dynamic = "force-dynamic";
@@ -13,5 +14,20 @@ export default async function OrderDetailPage({
   const order = await getOrder(id);
   if (!order) notFound();
 
-  return <OrderDetail order={order} events={await listEvents(id)} />;
+  const [events, replacementOrder, originalOrder, cmsProducts] = await Promise.all([
+    listEvents(id),
+    getReplacementOrder(id),
+    order.replacesOrderId ? getOrder(order.replacesOrderId) : null,
+    listProducts(),
+  ]);
+
+  return (
+    <OrderDetail
+      order={order}
+      events={events}
+      replacementOrder={replacementOrder}
+      originalOrder={originalOrder}
+      products={orderableProducts(cmsProducts)}
+    />
+  );
 }

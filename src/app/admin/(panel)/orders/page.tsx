@@ -9,7 +9,7 @@ import {
   listSuspectedDuplicates,
   type OrderSort,
 } from "@/lib/orders/repo";
-import { listProducts } from "@/lib/cms/repo";
+import { listProducts, orderableProducts } from "@/lib/cms/repo";
 import { datum } from "@/lib/cms/datum";
 import { isOrderStatus, STATUS_LABEL } from "@/lib/orders/types";
 import OrderFilters from "@/components/admin/OrderFilters";
@@ -68,19 +68,7 @@ export default async function OrdersPage({
   const options = await listFilterOptions();
   const unsynced = await countUnsynced();
   const cmsProducts = await listProducts();
-  const orderableProducts = cmsProducts
-    // Stari ("prod_static_…") proizvodi imaju svoju ručno kodiranu
-    // stranicu izvan CMS-a (vidi RattleCheckout.tsx i sl.) i zato nikad
-    // ne prolaze kroz "Objavi" — ostaju trajno na statusu "draft" iako
-    // su stvarno u prodaji. Zato ih dropdown ovdje mora propustiti i
-    // bez statusa "published", inače se ne mogu ručno unijeti narudžbe
-    // za njih (npr. zvečke).
-    .filter(
-      (p) =>
-        (p.status === "published" || p.id.startsWith("prod_static_")) &&
-        p.cijena !== null
-    )
-    .map((p) => ({ id: p.id, naziv: p.naziv, cijena: p.cijena }));
+  const orderable = orderableProducts(cmsProducts);
   const manualSales = await listManualSales();
   const sameDay = await listSameDayOrderGroups();
   // Ista grupa ne treba u oba upozorenja — ako su sve narudžbe iz
@@ -101,7 +89,7 @@ export default async function OrdersPage({
           </p>
         </div>
         <div className="adm-head-actions">
-          <AddOrderButton products={orderableProducts} />
+          <AddOrderButton products={orderable} />
           <Link className="adm-btn" href="/admin/orders/import">
             ⤒ UVEZI IZ GOOGLE SHEETA
           </Link>
@@ -145,7 +133,7 @@ export default async function OrdersPage({
 
       <QuickSaleManager
         initial={manualSales}
-        products={orderableProducts.map((p) => p.naziv)}
+        products={orderable.map((p) => p.naziv)}
       />
 
       <Suspense fallback={<div className="adm-hint">Učitavam filtere…</div>}>

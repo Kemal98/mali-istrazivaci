@@ -142,6 +142,23 @@ export async function listProducts(search?: string): Promise<Product[]> {
   return rows.map(rowToProduct);
 }
 
+/**
+ * Proizvodi za dropdown u admin formama za ručni unos narudžbe (vidi
+ * AddOrderButton.tsx i zamjena u OrderDetail.tsx) — "objavljeno" ILI
+ * stari ("prod_static_…") proizvodi, koji imaju svoju ručno kodiranu
+ * stranicu izvan CMS-a (vidi RattleCheckout.tsx i sl.) i zato nikad ne
+ * prolaze kroz "Objavi", iako su stvarno u prodaji.
+ */
+export function orderableProducts(
+  products: Product[]
+): { id: string; naziv: string; cijena: number | null }[] {
+  return products
+    .filter(
+      (p) => (p.status === "published" || p.id.startsWith("prod_static_")) && p.cijena !== null
+    )
+    .map((p) => ({ id: p.id, naziv: p.naziv, cijena: p.cijena }));
+}
+
 export async function getProduct(id: string): Promise<Product | null> {
   const rows = await sql()<Row[]>`
     SELECT * FROM products WHERE id = ${id} AND deleted_at IS NULL`;

@@ -15,6 +15,7 @@ import {
   type OrderEvent,
   type OrderStatus,
 } from "@/lib/orders/types";
+import { SelectField, NumberField, TextField, Toggle } from "./fields";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -47,6 +48,11 @@ function eventText(e: OrderEvent): string {
       address: "Adresa",
       city: "Grad",
     };
+    if (e.field === "wrong_item_picked_up_at") {
+      return e.newValue
+        ? "Pogrešan artikal — kurir pokupio nazad"
+        : "Pogrešan artikal — označeno da NIJE (još) pokupljeno";
+    }
     const name = labels[e.field] ?? e.field;
     return e.oldValue
       ? `${name}: ${e.oldValue} → ${e.newValue || "(prazno)"}`
@@ -64,12 +70,21 @@ function eventText(e: OrderEvent): string {
 export default function OrderDetail({
   order: initialOrder,
   events: initialEvents,
+  replacementOrder: initialReplacementOrder,
+  originalOrder,
+  products,
 }: {
   order: Order;
   events: OrderEvent[];
+  /** Zamjenska narudžba napravljena za ovu (vidi createReplacementOrder), ako postoji. */
+  replacementOrder: Order | null;
+  /** Ako JE ova narudžba zamjena za drugu (order.replacesOrderId), ta originalna narudžba. */
+  originalOrder: Order | null;
+  products: { id: string; naziv: string; cijena: number | null }[];
 }) {
   const [order, setOrder] = useState(initialOrder);
   const [events, setEvents] = useState(initialEvents);
+  const [replacementOrder, setReplacementOrder] = useState(initialReplacementOrder);
   const [courier, setCourier] = useState(initialOrder.courier);
   const [tracking, setTracking] = useState(initialOrder.trackingNumber);
   const [custName, setCustName] = useState(initialOrder.customerName);
@@ -80,6 +95,13 @@ export default function OrderDetail({
   const [msg, setMsg] = useState("");
   const [issueReason, setIssueReason] = useState<string>(DELIVERY_ISSUE_REASONS[0]);
   const [issueNote, setIssueNote] = useState("");
+
+  const [zamOpen, setZamOpen] = useState(false);
+  const zamDefaultProduct =
+    products.find((p) => p.id === order.productId) ?? products[0];
+  const [zamProductId, setZamProductId] = useState(zamDefaultProduct?.id ?? "");
+  const [zamQuantity, setZamQuantity] = useState<number | null>(order.quantity || 1);
+  const [zamNote, setZamNote] = useState("");
 
   const custDirty =
     custName !== order.customerName ||
@@ -152,6 +174,54 @@ export default function OrderDetail({
       setEvents(data.events ?? events);
       setIssueNote("");
       setMsg("Upis dodat.");
+    } else {
+      setMsg(data?.error || "Greška.");
+    }
+  }
+
+  async function createReplacement() {
+    const product = products.find((p) => p.id === zamProductId);
+    if (!product) {
+      setMsg("Izaberite proizvod.");
+      return;
+    }
+    setBusy(true);
+    setMsg("");
+    const res = await fetch(`/api/admin/orders/${order.id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "create-replacement",
+        productId: product.id,
+        productName: product.naziv,
+        quantity: zamQuantity ?? 1,
+        note: zamNote,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (data?.ok) {
+      setReplacementOrder(data.replacementOrder);
+      setZamOpen(false);
+      setMsg(`Zamjena napravljena: ${data.replacementOrder.orderNumber}.`);
+    } else {
+      setMsg(data?.error || "Greška.");
+    }
+  }
+
+  async function togglePickedUp(picked: boolean) {
+    setBusy(true);
+    setMsg("");
+    const res = await fetch(`/api/admin/orders/${order.id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "set-wrong-item-picked-up", picked }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (data?.order) {
+      setOrder(data.order);
+      setEvents(data.events ?? events);
     } else {
       setMsg(data?.error || "Greška.");
     }
@@ -452,6 +522,101 @@ export default function OrderDetail({
             >
               DODAJ UPIS
             </button>
+          </div>
+
+          <div className="adm-card">
+            <div className="adm-card-title">Pogrešno poslano / Zamjena</div>
+            {originalOrder ? (
+              <p className="adm-hint">
+                🔁 Ovo JE zamjena za narudžbu{" "}
+                <Link href={`/admin/orders/${originalOrder.id}`}>
+                  {originalOrder.orderNumber}
+                </Link>{" "}
+                (kupcu je tamo greškom poslan pogrešan artikal).
+              </p>
+            ) : replacementOrder ? (
+              <>
+                <p className="adm-hint" style={{ marginBottom: 10 }}>
+                  ✅ Zamjena napravljena:{" "}
+                  <Link href={`/admin/orders/${replacementOrder.id}`}>
+                    {replacementOrder.orderNumber}
+                  </Link>{" "}
+                  ({replacementOrder.quantity}x {replacementOrder.productName}) — ide kroz
+                  red za pakovanje kao i svaka druga narudžba.
+                </p>
+                <Toggle
+                  label="Kurir pokupio pogrešan artikal nazad"
+                  value={Boolean(order.wrongItemPickedUpAt)}
+                  onChange={togglePickedUp}
+                />
+                <p className="adm-hint" style={{ marginTop: 6 }}>
+                  Samo evidencija u sistemu — kurira i dalje ručno zoveš/dogovaraš,
+                  softver ga ne poziva.
+                </p>
+              </>
+            ) : zamOpen ? (
+              <>
+                <p className="adm-hint" style={{ marginBottom: 10 }}>
+                  Napravi NOVU narudžbu za ispravan proizvod — 0 KM, kupac ne
+                  plaća ponovo (dostavu je već platio). Ide u red za pakovanje
+                  i izlazi sa sljedećim izvozom kuriru kao i svaka druga.
+                </p>
+                <SelectField
+                  label="Ispravan proizvod"
+                  value={zamProductId}
+                  onChange={setZamProductId}
+                  options={
+                    products.length
+                      ? products.map((p) => ({ value: p.id, label: p.naziv }))
+                      : [{ value: "", label: "Nema proizvoda" }]
+                  }
+                />
+                <NumberField
+                  label="Količina"
+                  value={zamQuantity}
+                  onChange={setZamQuantity}
+                />
+                <TextField
+                  label="Napomena (opcionalno)"
+                  value={zamNote}
+                  onChange={setZamNote}
+                  placeholder={`Zamjena za narudžbu ${order.orderNumber} (pogrešno poslan artikal).`}
+                />
+                <div className="adm-modal-foot" style={{ padding: 0 }}>
+                  <button
+                    type="button"
+                    className="adm-btn"
+                    disabled={busy}
+                    onClick={() => setZamOpen(false)}
+                  >
+                    OTKAŽI
+                  </button>
+                  <button
+                    type="button"
+                    className="adm-btn adm-btn-primary"
+                    disabled={busy}
+                    onClick={createReplacement}
+                  >
+                    NAPRAVI ZAMJENU
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="adm-hint" style={{ marginBottom: 10 }}>
+                  Ako je kupcu greškom poslan pogrešan artikal — napravi ovdje
+                  zamjensku narudžbu za ispravan proizvod.
+                </p>
+                <button
+                  type="button"
+                  className="adm-btn adm-btn-primary"
+                  disabled={busy}
+                  onClick={() => setZamOpen(true)}
+                >
+                  📦 NAPRAVI ZAMJENU
+                </button>
+              </>
+            )}
           </div>
         </div>
 

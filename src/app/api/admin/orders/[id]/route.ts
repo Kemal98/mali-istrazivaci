@@ -3,13 +3,15 @@ import {
   addDeliveryIssue,
   deleteOrder,
   getOrder,
+  getReplacementOrder,
   listEvents,
   restoreOrder,
   setCustomerInfo,
   setShipping,
   setStatus,
+  setWrongItemPickedUp,
 } from "@/lib/orders/repo";
-import { retrySheetSync } from "@/lib/orders/service";
+import { createReplacementOrder, retrySheetSync } from "@/lib/orders/service";
 import { DELIVERY_ISSUE_REASONS, isOrderStatus } from "@/lib/orders/types";
 import { str } from "@/lib/cms/sanitize";
 
@@ -20,7 +22,11 @@ export async function GET(_req: Request, { params }: Ctx) {
   const order = await getOrder(id);
   if (!order)
     return NextResponse.json({ error: "Nema narudžbe." }, { status: 404 });
-  return NextResponse.json({ order, events: await listEvents(id) });
+  return NextResponse.json({
+    order,
+    events: await listEvents(id),
+    replacementOrder: await getReplacementOrder(id),
+  });
 }
 
 /** Promjena statusa i/ili kurira/tracking broja. Sve ide u audit log. */
@@ -101,6 +107,30 @@ export async function POST(request: Request, { params }: Ctx) {
       str(body?.note, 500)
     );
     return NextResponse.json({ ok: true, events: await listEvents(id) });
+  }
+
+  if (action === "create-replacement") {
+    const productId = body?.productId ? str(body.productId, 64) : null;
+    const productName = str(body?.productName, 200);
+    const quantity = Math.min(50, Math.max(1, Math.trunc(Number(body?.quantity) || 1)));
+    if (!productName) {
+      return NextResponse.json({ error: "Nedostaje proizvod." }, { status: 400 });
+    }
+    const res = await createReplacementOrder(order, {
+      productId,
+      productName,
+      quantity,
+      note: body?.note ? str(body.note, 2000) : undefined,
+    });
+    if (!res.ok) {
+      return NextResponse.json({ error: res.error }, { status: res.status });
+    }
+    return NextResponse.json({ ok: true, replacementOrder: res.order });
+  }
+
+  if (action === "set-wrong-item-picked-up") {
+    const updated = await setWrongItemPickedUp(id, Boolean(body?.picked));
+    return NextResponse.json({ order: updated, events: await listEvents(id) });
   }
 
   if (action !== "retry-sheet") {

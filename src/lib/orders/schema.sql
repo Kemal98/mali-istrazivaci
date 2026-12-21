@@ -173,3 +173,19 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS bundle_label text NOT NULL DEFAULT '
 -- paket, nikad dvije naplate za jednu kutiju.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS linked_order_id text NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_orders_linked ON orders (linked_order_id) WHERE linked_order_id <> '';
+
+-- "Zamjena" (2026-12-20): kupcu je greškom poslan pogrešan artikal —
+-- admin napravi NOVU narudžbu za ispravan proizvod (0 KM, kupac ne
+-- plaća ponovo), koja ide kroz isti red za pakovanje/A2B izvoz kao i
+-- svaka druga. replaces_order_id na TOJ NOVOJ narudžbi pokazuje na
+-- ORIGINALNU (pogrešno poslanu) narudžbu. Namjerno ODVOJENO od
+-- linked_order_id (koji kuriru spaja JEDNU pošiljku/otkupninu za
+-- cross-sell, vidi iznad) — zamjena ide kao SVOJA, posebna pošiljka,
+-- original je već davno poslan/dostavljen, ne čeka se zajedno s njim.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS replaces_order_id text NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS idx_orders_replaces ON orders (replaces_order_id) WHERE replaces_order_id <> '';
+
+-- Evidencija da je pogrešan artikal fizički vraćen nazad — SAMO upis u
+-- sistemu (admin i dalje ručno zove/dogovara kurira, nema žive veze sa
+-- kurirskim API-jem za A2B, vidi a2bExport.ts).
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS wrong_item_picked_up_at text;

@@ -307,6 +307,8 @@ export interface CreateManualOrderInput {
    * Prazno/nema = koristi se sadašnji trenutak (kao do sad).
    */
   orderDate?: string;
+  /** id ORIGINALNE narudžbe ako je ovo zamjena za pogrešno poslan artikal (vidi createReplacementOrder ispod). */
+  replacesOrderId?: string;
 }
 
 /** "YYYY-MM-DD" (kalendarski dan po Sarajevu) + trenutno doba dana -> ISO. */
@@ -397,11 +399,42 @@ export async function createManualOrder(
     clientIp: "",
     source: "manual",
     createdAt,
+    replacesOrderId: raw.replacesOrderId ? clean(raw.replacesOrderId, 64) : "",
   });
 
   if (productId) await consumeFifo(productId, order.id, quantity);
 
   return { ok: true, order, duplicate: false, sheetSynced: false };
+}
+
+/**
+ * "Zamjena" — kupcu je greškom poslan pogrešan artikal. Pravi NOVU
+ * narudžbu za ispravan proizvod (0 KM, kupac ne plaća ponovo — dostavu
+ * je već platio na originalnoj narudžbi), sa istim podacima o kupcu kao
+ * originalna. Ide kroz isti red za pakovanje/A2B izvoz kao svaka druga
+ * narudžba, samo sa replaces_order_id koji je veže za original (vidi
+ * schema.sql — NIJE isto što i linked_order_id). Nabavna cijena se i
+ * dalje računa (stvarno šalješ još jedan komad), pa Zarada ispravno
+ * pokaže trošak greške.
+ */
+export async function createReplacementOrder(
+  original: Order,
+  input: { productId?: string | null; productName: string; quantity: number; note?: string }
+): Promise<CreateOrderResult> {
+  return createManualOrder({
+    customerName: original.customerName,
+    phone: original.phone,
+    address: original.address,
+    city: original.city,
+    productId: input.productId ?? null,
+    productName: input.productName,
+    quantity: input.quantity,
+    unitPrice: 0,
+    shippingPrice: 0,
+    note: input.note || `Zamjena za narudžbu ${original.orderNumber} (pogrešno poslan artikal).`,
+    channel: "zamjena",
+    replacesOrderId: original.id,
+  });
 }
 
 /**

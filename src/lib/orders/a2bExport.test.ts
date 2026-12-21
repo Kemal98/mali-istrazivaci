@@ -49,6 +49,8 @@ function fakeOrder(patch: Partial<Order>): Order {
     sheetAttempts: 0,
     source: "web",
     linkedOrderId: "",
+    replacesOrderId: "",
+    wrongItemPickedUpAt: null,
     ...patch,
   };
 }

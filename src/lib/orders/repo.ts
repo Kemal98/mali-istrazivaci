@@ -75,6 +75,9 @@ function rowToOrder(r: Row): Order {
     source: s(r.source),
 
     linkedOrderId: s(r.linked_order_id),
+
+    replacesOrderId: s(r.replaces_order_id),
+    wrongItemPickedUpAt: r.wrong_item_picked_up_at ? s(r.wrong_item_picked_up_at) : null,
   };
 }
 
@@ -138,6 +141,8 @@ export interface InsertOrderRow {
   sheetSynced?: boolean;
   /** id GLAVNE narudžbe ako je ovo cross-sell dodatak uz nju (vidi createOrder u service.ts). */
   linkedOrderId?: string;
+  /** id ORIGINALNE narudžbe ako je ovo zamjena za pogrešno poslan artikal (vidi createReplacementOrder u service.ts). */
+  replacesOrderId?: string;
 }
 
 export async function getOrderByIdempotencyKey(
@@ -178,7 +183,7 @@ export async function insertOrder(input: InsertOrderRow): Promise<Order> {
       utm_source, utm_medium, utm_campaign, utm_content, utm_term,
       fbclid, landing_page, referrer,
       idempotency_key, import_hash, client_ip, source,
-      sheet_synced, sheet_synced_at, linked_order_id
+      sheet_synced, sheet_synced_at, linked_order_id, replaces_order_id
     ) VALUES (
       ${id},
       'MI-' || lpad(nextval('orders_number_seq')::text, 6, '0'),
@@ -200,7 +205,7 @@ export async function insertOrder(input: InsertOrderRow): Promise<Order> {
       ${input.clientIp ?? ""}, ${input.source ?? "web"},
       ${input.sheetSynced ?? false},
       ${input.sheetSynced ? ts : null},
-      ${input.linkedOrderId ?? ""}
+      ${input.linkedOrderId ?? ""}, ${input.replacesOrderId ?? ""}
     )
     ON CONFLICT DO NOTHING
     RETURNING *`;
@@ -461,6 +466,48 @@ export async function listLinkedOrders(primaryIds: string[]): Promise<Order[]> {
     SELECT * FROM orders WHERE deleted_at IS NULL AND linked_order_id IN ${db(primaryIds)}
      ORDER BY created_at ASC`;
   return rows.map(rowToOrder);
+}
+
+/**
+ * Zamjenska narudžba napravljena za ovu (vidi createReplacementOrder u
+ * service.ts) — null ako još nije napravljena. Uzima najnoviju ako ih
+ * ima više (ne bi trebalo, ali nije zabranjeno probati ponovo).
+ */
+export async function getReplacementOrder(originalId: string): Promise<Order | null> {
+  const rows = await sql()<Row[]>`
+    SELECT * FROM orders
+     WHERE deleted_at IS NULL AND replaces_order_id = ${originalId}
+     ORDER BY created_at DESC LIMIT 1`;
+  return rows[0] ? rowToOrder(rows[0]) : null;
+}
+
+/**
+ * Evidencija da je kurir pokupio pogrešan artikal nazad — SAMO upis,
+ * ne poziva kurira (vidi komentar uz kolonu u schema.sql). Prebacivanje
+ * (toggle): picked=true upiše sadašnje vrijeme, picked=false ga obriše.
+ */
+export async function setWrongItemPickedUp(
+  id: string,
+  picked: boolean,
+  actor = "admin"
+): Promise<Order | null> {
+  const cur = await getOrder(id);
+  if (!cur) return null;
+
+  const ts = picked ? nowIso() : null;
+  await sql()`
+    UPDATE orders SET wrong_item_picked_up_at = ${ts}, updated_at = ${nowIso()}
+     WHERE id = ${id}`;
+
+  await addEvent(id, {
+    kind: "field",
+    field: "wrong_item_picked_up_at",
+    oldValue: cur.wrongItemPickedUpAt ?? "",
+    newValue: ts ?? "",
+    actor,
+  });
+
+  return getOrder(id);
 }
 
 /** Vrijednosti za dropdown filtere (proizvodi i gradovi koji stvarno postoje). */
