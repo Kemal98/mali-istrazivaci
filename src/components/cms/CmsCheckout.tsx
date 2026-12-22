@@ -95,6 +95,12 @@ export default function CmsCheckout({
     (aktivanPaket ? aktivanPaket.cijena : cijena * efektivnaKolicina) +
     DELIVERY +
     upsellDodatak;
+  // Kad je paket izabran, kupac mora vidjeti IME PAKETA (npr. "PORODIČNI
+  // PAKET – 440 dijelova"), ne osnovni naziv proizvoda (koji uvijek piše
+  // broj dijelova OSNOVNOG pakovanja, npr. "220 dijelova") — inače kupac
+  // koji je naručio veći paket misli da mu je stigao/naplaćen manji
+  // (prijava kupca 2026-12-22: "piše mi 220 dijelova, naplaćeno 65 KM").
+  const prikazNaziv = aktivanPaket ? aktivanPaket.naziv : naziv;
 
   useEffect(() => {
     if (!open) return;
@@ -148,7 +154,7 @@ export default function CmsCheckout({
 
     if (window.fbq) {
       window.fbq("track", "Lead", {
-        content_name: naziv,
+        content_name: prikazNaziv,
         value: total,
         currency: "BAM",
       });
@@ -181,7 +187,7 @@ export default function CmsCheckout({
       // onemogućeno dok stranica prelazi na /hvala.
       markHvalaPurchaseAllowed();
       router.push(
-        `/hvala?proizvod=${encodeURIComponent(naziv)}&value=${total}`
+        `/hvala?proizvod=${encodeURIComponent(prikazNaziv)}&value=${total}`
       );
       return;
     }
