@@ -17,6 +17,15 @@ import {
 } from "@/lib/orders/types";
 import { SelectField, NumberField, TextField, Toggle } from "./fields";
 
+// Isti kanali kao u AddOrderButton.tsx ("Narudžba van sajta") — ovdje za
+// dodatak koji kupac zatraži naknadno (vidi addProductToOrder).
+const CHANNELS = [
+  { value: "messenger", label: "Messenger" },
+  { value: "viber", label: "Viber" },
+  { value: "telefon", label: "Telefon" },
+  { value: "ostalo", label: "Ostalo" },
+];
+
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <>
@@ -73,6 +82,8 @@ export default function OrderDetail({
   replacementOrder: initialReplacementOrder,
   originalOrder,
   products,
+  addOns: initialAddOns,
+  mainOrder,
 }: {
   order: Order;
   events: OrderEvent[];
@@ -81,10 +92,15 @@ export default function OrderDetail({
   /** Ako JE ova narudžba zamjena za drugu (order.replacesOrderId), ta originalna narudžba. */
   originalOrder: Order | null;
   products: { id: string; naziv: string; cijena: number | null }[];
+  /** Dodaci naknadno zatraženi preko Messengera/Vibera/telefona (vidi addProductToOrder). */
+  addOns: Order[];
+  /** Ako JE ova narudžba sama dodatak uz drugu (order.linkedOrderId), ta glavna narudžba. */
+  mainOrder: Order | null;
 }) {
   const [order, setOrder] = useState(initialOrder);
   const [events, setEvents] = useState(initialEvents);
   const [replacementOrder, setReplacementOrder] = useState(initialReplacementOrder);
+  const [addOns, setAddOns] = useState(initialAddOns);
   const [courier, setCourier] = useState(initialOrder.courier);
   const [tracking, setTracking] = useState(initialOrder.trackingNumber);
   const [custName, setCustName] = useState(initialOrder.customerName);
@@ -102,6 +118,19 @@ export default function OrderDetail({
   const [zamProductId, setZamProductId] = useState(zamDefaultProduct?.id ?? "");
   const [zamQuantity, setZamQuantity] = useState<number | null>(order.quantity || 1);
   const [zamNote, setZamNote] = useState("");
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [addProductId, setAddProductId] = useState(products[0]?.id ?? "");
+  const [addQuantity, setAddQuantity] = useState<number | null>(1);
+  const [addUnitPrice, setAddUnitPrice] = useState<number | null>(products[0]?.cijena ?? 0);
+  const [addChannel, setAddChannel] = useState("messenger");
+  const [addNote, setAddNote] = useState("");
+
+  function pickAddProduct(id: string) {
+    setAddProductId(id);
+    const p = products.find((x) => x.id === id);
+    if (p) setAddUnitPrice(p.cijena ?? 0);
+  }
 
   const custDirty =
     custName !== order.customerName ||
@@ -222,6 +251,40 @@ export default function OrderDetail({
     if (data?.order) {
       setOrder(data.order);
       setEvents(data.events ?? events);
+    } else {
+      setMsg(data?.error || "Greška.");
+    }
+  }
+
+  async function addProduct() {
+    const product = products.find((p) => p.id === addProductId);
+    if (!product) {
+      setMsg("Izaberite proizvod.");
+      return;
+    }
+    setBusy(true);
+    setMsg("");
+    const res = await fetch(`/api/admin/orders/${order.id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "add-product",
+        productId: product.id,
+        productName: product.naziv,
+        quantity: addQuantity ?? 1,
+        unitPrice: addUnitPrice ?? 0,
+        channel: addChannel,
+        note: addNote,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (data?.ok) {
+      setAddOns([...addOns, data.addedOrder]);
+      setAddOpen(false);
+      setAddQuantity(1);
+      setAddNote("");
+      setMsg(`Dodatak napravljen: ${data.addedOrder.orderNumber}.`);
     } else {
       setMsg(data?.error || "Greška.");
     }
@@ -615,6 +678,102 @@ export default function OrderDetail({
                 >
                   📦 NAPRAVI ZAMJENU
                 </button>
+              </>
+            )}
+          </div>
+
+          <div className="adm-card">
+            <div className="adm-card-title">Dodaj proizvod (javio se naknadno)</div>
+            {mainOrder ? (
+              <p className="adm-hint">
+                ➕ Ovo JE dodatak uz narudžbu{" "}
+                <Link href={`/admin/orders/${mainOrder.id}`}>
+                  {mainOrder.orderNumber}
+                </Link>{" "}
+                — kupac je ovo zatražio naknadno (Messenger/Viber/telefon).
+              </p>
+            ) : (
+              <>
+                <p className="adm-hint" style={{ marginBottom: 10 }}>
+                  Kupac se javio preko Messengera/Vibera/telefona i zatražio
+                  još nešto na ovu narudžbu. Doda se kao svoja stavka (svoja
+                  zarada/nabavna cijena), bez dostave (već naplaćena) — kurir
+                  je nosi u ISTOJ pošiljci, otkupnina se automatski sabere.
+                </p>
+                {addOns.length > 0 ? (
+                  <ul className="adm-log" style={{ marginBottom: 14 }}>
+                    {addOns.map((a) => (
+                      <li key={a.id}>
+                        <Link href={`/admin/orders/${a.id}`}>{a.orderNumber}</Link> —{" "}
+                        {a.quantity}x {a.productName} ({a.subtotal} KM)
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {addOpen ? (
+                  <>
+                    <SelectField
+                      label="Proizvod"
+                      value={addProductId}
+                      onChange={pickAddProduct}
+                      options={
+                        products.length
+                          ? products.map((p) => ({ value: p.id, label: p.naziv }))
+                          : [{ value: "", label: "Nema proizvoda" }]
+                      }
+                    />
+                    <div className="adm-row">
+                      <NumberField
+                        label="Količina"
+                        value={addQuantity}
+                        onChange={setAddQuantity}
+                      />
+                      <NumberField
+                        label="Cijena po komadu (KM)"
+                        value={addUnitPrice}
+                        onChange={setAddUnitPrice}
+                      />
+                    </div>
+                    <SelectField
+                      label="Kanal"
+                      value={addChannel}
+                      onChange={setAddChannel}
+                      options={CHANNELS}
+                    />
+                    <TextField
+                      label="Napomena (opcionalno)"
+                      value={addNote}
+                      onChange={setAddNote}
+                    />
+                    <div className="adm-modal-foot" style={{ padding: 0 }}>
+                      <button
+                        type="button"
+                        className="adm-btn"
+                        disabled={busy}
+                        onClick={() => setAddOpen(false)}
+                      >
+                        OTKAŽI
+                      </button>
+                      <button
+                        type="button"
+                        className="adm-btn adm-btn-primary"
+                        disabled={busy}
+                        onClick={addProduct}
+                      >
+                        DODAJ PROIZVOD
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="adm-btn adm-btn-primary"
+                    disabled={busy}
+                    onClick={() => setAddOpen(true)}
+                  >
+                    ➕ DODAJ PROIZVOD
+                  </button>
+                )}
               </>
             )}
           </div>

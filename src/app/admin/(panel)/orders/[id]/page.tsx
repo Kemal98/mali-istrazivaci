@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getOrder, getReplacementOrder, listEvents } from "@/lib/orders/repo";
+import { getOrder, getReplacementOrder, listEvents, listLinkedOrders } from "@/lib/orders/repo";
 import { listProducts, orderableProducts } from "@/lib/cms/repo";
 import OrderDetail from "@/components/admin/OrderDetail";
 
@@ -14,12 +14,15 @@ export default async function OrderDetailPage({
   const order = await getOrder(id);
   if (!order) notFound();
 
-  const [events, replacementOrder, originalOrder, cmsProducts] = await Promise.all([
-    listEvents(id),
-    getReplacementOrder(id),
-    order.replacesOrderId ? getOrder(order.replacesOrderId) : null,
-    listProducts(),
-  ]);
+  const [events, replacementOrder, originalOrder, cmsProducts, addOns, mainOrder] =
+    await Promise.all([
+      listEvents(id),
+      getReplacementOrder(id),
+      order.replacesOrderId ? getOrder(order.replacesOrderId) : null,
+      listProducts(),
+      listLinkedOrders([id]),
+      order.linkedOrderId ? getOrder(order.linkedOrderId) : null,
+    ]);
 
   return (
     <OrderDetail
@@ -28,6 +31,8 @@ export default async function OrderDetailPage({
       replacementOrder={replacementOrder}
       originalOrder={originalOrder}
       products={orderableProducts(cmsProducts)}
+      addOns={addOns}
+      mainOrder={mainOrder}
     />
   );
 }

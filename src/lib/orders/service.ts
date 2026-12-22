@@ -309,6 +309,8 @@ export interface CreateManualOrderInput {
   orderDate?: string;
   /** id ORIGINALNE narudžbe ako je ovo zamjena za pogrešno poslan artikal (vidi createReplacementOrder ispod). */
   replacesOrderId?: string;
+  /** id GLAVNE narudžbe ako je ovo dodatak uz nju (vidi addProductToOrder ispod). */
+  linkedOrderId?: string;
 }
 
 /** "YYYY-MM-DD" (kalendarski dan po Sarajevu) + trenutno doba dana -> ISO. */
@@ -400,6 +402,7 @@ export async function createManualOrder(
     source: "manual",
     createdAt,
     replacesOrderId: raw.replacesOrderId ? clean(raw.replacesOrderId, 64) : "",
+    linkedOrderId: raw.linkedOrderId ? clean(raw.linkedOrderId, 64) : "",
   });
 
   if (productId) await consumeFifo(productId, order.id, quantity);
@@ -434,6 +437,43 @@ export async function createReplacementOrder(
     note: input.note || `Zamjena za narudžbu ${original.orderNumber} (pogrešno poslan artikal).`,
     channel: "zamjena",
     replacesOrderId: original.id,
+  });
+}
+
+/**
+ * Kupac se javi naknadno (Messenger/Viber/telefon) na VEĆ postojeću
+ * narudžbu i zatraži još nešto — ovo nije klasičan webshop gdje bi
+ * sam dodao proizvod u korpu, pa admin ovdje doda dodatak RUČNO. Pravi
+ * DRUGU narudžbu (svoj product_id/quantity/unit_price — zalihe/zarada
+ * po proizvodu ostaju tačne), sa linked_order_id = id GLAVNE narudžbe,
+ * dostava 0 (već naplaćena na glavnoj). a2bExport.ts ovo automatski
+ * spoji u JEDNU pošiljku/otkupninu sa glavnom narudžbom — isti
+ * mehanizam kao cross-sell čekbox na sajtu (vidi createOrder iznad).
+ */
+export async function addProductToOrder(
+  main: Order,
+  input: {
+    productId?: string | null;
+    productName: string;
+    quantity: number;
+    unitPrice: number;
+    channel?: string;
+    note?: string;
+  }
+): Promise<CreateOrderResult> {
+  return createManualOrder({
+    customerName: main.customerName,
+    phone: main.phone,
+    address: main.address,
+    city: main.city,
+    productId: input.productId ?? null,
+    productName: input.productName,
+    quantity: input.quantity,
+    unitPrice: input.unitPrice,
+    shippingPrice: 0,
+    note: input.note || `Dodatak uz narudžbu ${main.orderNumber} (javio se naknadno).`,
+    channel: input.channel || "messenger",
+    linkedOrderId: main.id,
   });
 }
 

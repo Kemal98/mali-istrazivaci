@@ -5,13 +5,14 @@ import {
   getOrder,
   getReplacementOrder,
   listEvents,
+  listLinkedOrders,
   restoreOrder,
   setCustomerInfo,
   setShipping,
   setStatus,
   setWrongItemPickedUp,
 } from "@/lib/orders/repo";
-import { createReplacementOrder, retrySheetSync } from "@/lib/orders/service";
+import { addProductToOrder, createReplacementOrder, retrySheetSync } from "@/lib/orders/service";
 import { DELIVERY_ISSUE_REASONS, isOrderStatus } from "@/lib/orders/types";
 import { str } from "@/lib/cms/sanitize";
 
@@ -26,6 +27,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     order,
     events: await listEvents(id),
     replacementOrder: await getReplacementOrder(id),
+    addOns: await listLinkedOrders([id]),
   });
 }
 
@@ -131,6 +133,28 @@ export async function POST(request: Request, { params }: Ctx) {
   if (action === "set-wrong-item-picked-up") {
     const updated = await setWrongItemPickedUp(id, Boolean(body?.picked));
     return NextResponse.json({ order: updated, events: await listEvents(id) });
+  }
+
+  if (action === "add-product") {
+    const productId = body?.productId ? str(body.productId, 64) : null;
+    const productName = str(body?.productName, 200);
+    const quantity = Math.min(50, Math.max(1, Math.trunc(Number(body?.quantity) || 1)));
+    const unitPrice = Math.max(0, Number(body?.unitPrice) || 0);
+    if (!productName) {
+      return NextResponse.json({ error: "Nedostaje proizvod." }, { status: 400 });
+    }
+    const res = await addProductToOrder(order, {
+      productId,
+      productName,
+      quantity,
+      unitPrice,
+      channel: body?.channel ? str(body.channel, 40) : undefined,
+      note: body?.note ? str(body.note, 2000) : undefined,
+    });
+    if (!res.ok) {
+      return NextResponse.json({ error: res.error }, { status: res.status });
+    }
+    return NextResponse.json({ ok: true, addedOrder: res.order });
   }
 
   if (action !== "retry-sheet") {
