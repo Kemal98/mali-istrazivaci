@@ -85,7 +85,7 @@ export default function HvalaContent() {
             Vaša narudžba je primljena!
           </h1>
           <p style={{ fontWeight: 500, color: "var(--ink2s)" }}>
-            Hvala Vam! Vašu narudžbu šaljemo u roku od 24h. 🙏
+            Hvala Vam! Dostava traje 2 do 4 radna dana. 🙏
           </p>
           <p
             style={{
