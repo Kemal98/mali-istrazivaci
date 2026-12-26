@@ -18,6 +18,15 @@ import { SABLONI, napraviPrompt, popuniStranicu, sablonHero, sablonSekcije } fro
  */
 
 const MAX_SCRAPED_CHARS = 6000;
+// Ako je sadržaj ispod ovoga (samo naslov, bez opisa/teksta), Claude
+// dobije prompt sa praktično golim linkom — a uputa "ne izmišljaj"
+// ne spriječi uvijek da model SMISLI prodajni tekst "iz glave" umjesto
+// da prizna da nema materijala. Rezultat: stranica se popuni tekstom
+// koji NIJE sa izvora, bez ijedne greške/upozorenja (ništa nije
+// "nedostaje" jer je model ipak nešto upisao u svako polje) — admin
+// vidi naizgled gotovu stranicu koja je zapravo izmišljena. Bolje
+// odbiti uvoz ranije, dok se jasno zna da materijala nema.
+const MIN_CONTENT_CHARS = 30;
 
 /** Pretvori scrape rezultat u čitljiv tekst koji ide Claude-u umjesto golog linka. */
 function scrapedContentForPrompt(scraped: ScrapeResult): string {
@@ -32,6 +41,15 @@ function scrapedContentForPrompt(scraped: ScrapeResult): string {
   if (structText) parts.push(`OSTATAK TEKSTA SA STRANICE:\n${structText}`);
   const joined = parts.join("\n\n");
   return joined.slice(0, MAX_SCRAPED_CHARS);
+}
+
+/** Stvarna količina opisnog teksta sa stranice — BEZ naslova (naslov sam nije materijal za AI). */
+function scrapedBodyChars(scraped: ScrapeResult): number {
+  const structText = (scraped.structure ?? [])
+    .filter((it) => it.kind === "heading" || it.kind === "text")
+    .map((it) => it.text)
+    .join("");
+  return (scraped.description ?? "").length + structText.length;
 }
 
 export interface AiImportResult {
@@ -55,6 +73,16 @@ export async function aiImportProduct(
 
   const scraped = await scrapeProductPage(url);
   if (!scraped.ok) return { ok: false, error: scraped.error };
+  if (scrapedBodyChars(scraped) < MIN_CONTENT_CHARS) {
+    return {
+      ok: false,
+      error:
+        "Sa stranice je pročitan samo naslov, bez opisa ili teksta — AI nema " +
+        "od čega smisleno napisati stranicu (čest razlog: sadržaj se učitava " +
+        "preko JavaScripta, ili sajt blokira automatsko čitanje). Kopiraj " +
+        "tekst ručno u editoru (dugme „Popuni iz Claude-a“).",
+    };
+  }
 
   const product = await createProduct({ naziv: scraped.title || def.naziv });
   const hero = sablonHero(scraped.title || product.naziv);
