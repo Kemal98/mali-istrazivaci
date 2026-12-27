@@ -2,6 +2,7 @@ import { cloneElement, type ReactElement } from "react";
 import BookOrderTrigger from "@/components/BookOrderTrigger";
 import RichText from "./RichText";
 import ReviewPhoto from "./ReviewPhoto";
+import LightBoardDemo from "./LightBoardDemo";
 import type { Block, Review } from "@/lib/cms/types";
 import { recenzije as recenzijeLabel } from "@/lib/cms/plural";
 
@@ -78,6 +79,18 @@ function highlightStyle(bg: string): React.CSSProperties | undefined {
     padding: "0.3em 0.85em",
     borderRadius: 999,
   };
+}
+
+/* Interaktivni dodaci koji se prikazuju ISPOD story bloka s odgovarajućom
+ * `uloga` (postavlja se skriptom na konkretnom proizvodu). Ove uloge nisu
+ * "šablonske" — ne smiju mijenjati raspored uvoda (vidi splitIntroSections). */
+const WIDGETI: Record<string, () => React.ReactNode> = {
+  svjetlo_tabla: () => <LightBoardDemo />,
+};
+
+function widget(b: Block) {
+  const w = b.uloga ? WIDGETI[b.uloga] : undefined;
+  return w ? w() : null;
 }
 
 /** Blokovi koji žive unutar zajedničke .dawn-story sekcije. */
@@ -697,7 +710,7 @@ export function splitIntroSections(sections: Block[]): {
   // fiksne slike puštaju i liste/koristi/kutiju, ne samo tekst i slike —
   // inače bi desna kolona ostala skoro prazna. Stari proizvodi ostaju kako
   // su bili (dogovor: postojeći se ne diraju).
-  const izSablona = sections.some((b) => b.uloga);
+  const izSablona = sections.some((b) => b.uloga && !WIDGETI[b.uloga]);
   const uUvod = (b: Block) =>
     isStoryBlock(b) ||
     (izSablona && INTRO_SOLO.includes(b.type));
@@ -722,6 +735,7 @@ export function IntroDescription({ blocks }: { blocks: Block[] }) {
         isStoryBlock(b) ? (
           <div className="dawn-story-block" key={b.id} style={marginStyle(b)}>
             <StoryInner block={b} />
+            {widget(b)}
           </div>
         ) : (
           <SoloBlock key={b.id} block={b} reviews={[]} />
@@ -774,6 +788,7 @@ export function CmsBlocks({
               {g.blocks.map((b) => (
                 <div className="dawn-story-block" key={b.id} style={marginStyle(b)}>
                   <StoryInner block={b} />
+            {widget(b)}
                 </div>
               ))}
             </div>
