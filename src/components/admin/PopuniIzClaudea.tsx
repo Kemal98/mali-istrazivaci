@@ -20,7 +20,23 @@ export default function PopuniIzClaudea({
   const [text, setText] = useState("");
   const [msg, setMsg] = useState("");
 
-  if (!sections.some((s) => s.uloga || s.type === "faq")) return null;
+  // Bez barem jednog bloka sa "ulogom" (iz šablona) ili FAQ bloka, prompt
+  // nema gdje rasporediti tekst — dugme se do sad POTPUNO sklanjalo bez
+  // ikakve poruke, što je izgledalo kao da se "ništa ne dešava". Umjesto
+  // nestajanja, sad se objasni ZAŠTO (proizvod je napravljen ručno/van
+  // šablona, npr. uvozom iz HTML-a ili ručnim dodavanjem blokova).
+  if (!sections.some((s) => s.uloga || s.type === "faq")) {
+    return (
+      <div className="adm-card">
+        <div className="adm-card-title">✨ Popuni iz Claude-a</div>
+        <p className="adm-hint">
+          Ovaj proizvod nema sekcije iz šablona (napravljen je ručno ili
+          uvozom), pa &bdquo;Popuni iz Claude-a&ldquo; nema gdje rasporediti
+          tekst po ulogama. Uredi tekst direktno u sekcijama ispod.
+        </p>
+      </div>
+    );
+  }
 
   async function copy() {
     try {
