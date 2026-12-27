@@ -7,6 +7,7 @@ import ProductsTable from "@/components/admin/ProductsTable";
 import NewProductButton from "@/components/admin/NewProductButton";
 import ImportProductButton from "@/components/admin/ImportProductButton";
 import AiImportButton from "@/components/admin/AiImportButton";
+import HtmlImportButton from "@/components/admin/HtmlImportButton";
 import SuggestPaketiButton from "@/components/admin/SuggestPaketiButton";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export default async function ProductsPage() {
         <div className="adm-head-actions">
           <SuggestPaketiButton />
           {aiImportConfigured() ? <AiImportButton /> : null}
+          <HtmlImportButton />
           <ImportProductButton />
           <NewProductButton templates={templates} products={products} />
           <Link className="adm-btn" href="/admin/products/obrisani">
