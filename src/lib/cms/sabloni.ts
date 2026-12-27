@@ -19,7 +19,40 @@ type Uloga =
   | "sekcija_naslov"
   | "sekcija_tekst"
   | "specs_naslov"
-  | "specs";
+  | "specs"
+  | "opis_naslov_tekst"
+  | "opis_samo_tekst";
+
+/**
+ * Proizvodi napravljeni RUČNO ili UVOZOM (npr. iz HTML-a) nemaju `uloga` na
+ * blokovima — "Popuni iz Claude-a" je za njih ranije potpuno nestajao (nije
+ * imao gdje rasporediti tekst). Umjesto da admin mora proizvod ponovo
+ * napraviti kroz šablon, ovdje se za NAJČEŠĆE tipove blokova "uloga"
+ * pogodi iz samog tipa bloka — isti oblik podataka (items/naslov/tekst),
+ * samo bez prethodno ručno postavljene oznake.
+ */
+export function effectiveUloga(b: Block): Uloga | undefined {
+  if (b.uloga) return b.uloga as Uloga;
+  switch (b.type) {
+    case "koraci":
+      return "koraci";
+    case "u_kutiji":
+      return "u_kutiji";
+    case "benefiti":
+      return "koristi";
+    case "naslov_tekst":
+      return "opis_naslov_tekst";
+    case "tekst":
+      return "opis_samo_tekst";
+    default:
+      return undefined;
+  }
+}
+
+/** Da li "Popuni iz Claude-a" uopšte ima šta popuniti na ovoj stranici. */
+export function imaSadrzajZaPopuniti(sections: Block[]): boolean {
+  return sections.some((s) => effectiveUloga(s) || s.type === "faq");
+}
 
 interface SablonBlok {
   type: BlockType;
@@ -346,6 +379,10 @@ const ULOGA_FORMAT: Record<Uloga, string> = {
   specs_naslov:
     "SPEC_NASLOV: naslov iznad osnovnih podataka VELIKIM SLOVIMA, npr. „UČENJE POSTAJE ZABAVA“\nSPEC: jedan podatak u obliku „Oznaka: vrijednost“, npr. „Uzrast: 3+ godine“ (3–5 redova: uzrast, materijal, dimenzije, baterije/punjenje — samo ono što piše u izvoru)",
   specs: "",
+  opis_naslov_tekst:
+    "NASLOV_SEKCIJE: kratak naslov te sekcije, do 8 riječi\nTEKST_SEKCIJE: 2–3 rečenice teksta te sekcije\n(napiši tačno {BROJ_OPISA} para NASLOV_SEKCIJE + TEKST_SEKCIJE, istim redom kako sekcije idu na stranici)",
+  opis_samo_tekst:
+    "SAMO_TEKST: 1–2 rečenice teksta te sekcije, bez naslova (napiši tačno {BROJ_SAMO_TEKST} reda SAMO_TEKST, istim redom kako sekcije idu na stranici)",
 };
 
 // Teme sekcija za šablon "kratki", redom kako idu na stranici.
@@ -357,9 +394,12 @@ const TEME_SEKCIJA = [
 ];
 
 export function napraviPrompt(sections: Block[]): string {
-  const uloge = [...new Set(sections.map((s) => s.uloga).filter(Boolean))] as Uloga[];
+  const efUloge = sections.map((s) => effectiveUloga(s));
+  const uloge = [...new Set(efUloge.filter(Boolean))] as Uloga[];
   const imaFaq = sections.some((s) => s.type === "faq");
   const brojSekcija = sections.filter((s) => s.uloga === "sekcija_naslov").length;
+  const brojOpisa = efUloge.filter((u) => u === "opis_naslov_tekst").length;
+  const brojSamoTekst = efUloge.filter((u) => u === "opis_samo_tekst").length;
   const linije = [
     "NASLOV: šta je proizvod + za koga (+ uzrast ako je bitan), do 60 znakova",
     "PODNASLOV: (opcionalno) kratko pojašnjenje, do 40 znakova",
@@ -370,6 +410,8 @@ export function napraviPrompt(sections: Block[]): string {
         f
           .replace("{BROJ_SEKCIJA}", String(brojSekcija))
           .replace("{TEME_SEKCIJA}", TEME_SEKCIJA.slice(0, brojSekcija).join(", "))
+          .replace("{BROJ_OPISA}", String(brojOpisa))
+          .replace("{BROJ_SAMO_TEKST}", String(brojSamoTekst))
       ),
     ...(imaFaq
       ? [
@@ -445,6 +487,14 @@ export function popuniStranicu(text: string, hero: Hero, sections: Block[]): Pop
   const sekTekstovi = svi("SEKCIJA");
   let iSekNaslov = 0;
   let iSekTekst = 0;
+
+  // Isto, za generičke blokove bez "uloge" (ručno napravljeni/uvezeni
+  // proizvodi) — vidi effectiveUloga().
+  const opisNaslovi = svi("NASLOV_SEKCIJE");
+  const opisTekstovi = svi("TEKST_SEKCIJE");
+  let iOpis = 0;
+  const samoTekstovi = svi("SAMO_TEKST");
+  let iSamoTekst = 0;
   // Redovi razdvojeni "|" (ili Enterom) → svaki u svom redu. Vodeća crtica
   // se skida jer bi je RichText pretvorio u bullet listu.
   const redovi = (t: string) =>
@@ -457,7 +507,23 @@ export function popuniStranicu(text: string, hero: Hero, sections: Block[]): Pop
   const noveSekcije = sections.map((b) => {
     const d = { ...b.data };
     const oznaci = (ok: boolean, ime: string) => (ok ? popunjeno : nedostaje).push(ime);
-    switch (b.uloga) {
+    switch (effectiveUloga(b)) {
+      case "opis_naslov_tekst": {
+        const n = iOpis++;
+        const naslov = (opisNaslovi[n] ?? "").trim();
+        const tekst = (opisTekstovi[n] ?? "").trim();
+        if (naslov) d.naslov = naslov;
+        if (tekst) d.tekst = tekst;
+        oznaci(Boolean(naslov || tekst), `tekst sekcije "${String(b.data.naslov ?? n + 1)}"`);
+        break;
+      }
+      case "opis_samo_tekst": {
+        const n = iSamoTekst++;
+        const t = (samoTekstovi[n] ?? "").trim();
+        if (t) d.tekst = t;
+        oznaci(Boolean(t), `tekst sekcije ${n + 1}`);
+        break;
+      }
       case "ishod":
         if (jedan("ISHOD")) d.tekst = jedan("ISHOD");
         oznaci(Boolean(jedan("ISHOD")), "rečenica ishoda");

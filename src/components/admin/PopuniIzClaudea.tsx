@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { napraviPrompt, popuniStranicu } from "@/lib/cms/sabloni";
+import { imaSadrzajZaPopuniti, napraviPrompt, popuniStranicu } from "@/lib/cms/sabloni";
 import type { Block, Hero } from "@/lib/cms/types";
 
 // "Popuni iz Claude-a": 1) kopiraj prompt, 2) u Claude chatu dodaj link,
@@ -20,19 +20,17 @@ export default function PopuniIzClaudea({
   const [text, setText] = useState("");
   const [msg, setMsg] = useState("");
 
-  // Bez barem jednog bloka sa "ulogom" (iz šablona) ili FAQ bloka, prompt
-  // nema gdje rasporediti tekst — dugme se do sad POTPUNO sklanjalo bez
-  // ikakve poruke, što je izgledalo kao da se "ništa ne dešava". Umjesto
-  // nestajanja, sad se objasni ZAŠTO (proizvod je napravljen ručno/van
-  // šablona, npr. uvozom iz HTML-a ili ručnim dodavanjem blokova).
-  if (!sections.some((s) => s.uloga || s.type === "faq")) {
+  // Proizvodi bez "uloge" na blokovima (ručno napravljeni/uvezeni iz HTML-a)
+  // sad dobiju ulogu POGOĐENU iz tipa bloka (effectiveUloga u sabloni.ts),
+  // pa i njih ovo popunjava — samo slika/video/trust/cta i sl. (bez teksta
+  // za popuniti) ostaju van ovoga.
+  if (!imaSadrzajZaPopuniti(sections)) {
     return (
       <div className="adm-card">
         <div className="adm-card-title">✨ Popuni iz Claude-a</div>
         <p className="adm-hint">
-          Ovaj proizvod nema sekcije iz šablona (napravljen je ručno ili
-          uvozom), pa &bdquo;Popuni iz Claude-a&ldquo; nema gdje rasporediti
-          tekst po ulogama. Uredi tekst direktno u sekcijama ispod.
+          Ova stranica nema sekcije sa tekstom koji bi se mogao popuniti
+          (samo slike/video i sl.) — uredi direktno u sekcijama ispod.
         </p>
       </div>
     );
