@@ -1,0 +1,136 @@
+{
+  "naziv": "Montessori putna torbica",
+  "kategorija": "Montessori",
+  "shopKategorija": "edukativno",
+  "badge": "NOVO",
+  "metaOpis": "Montessori putna torbica sa 8 aktivnosti — dijete se mirno igra u autu, avionu i restoranu. Plaćanje pouzećem, dostava širom BiH.",
+  "cijena": 39,
+  "staraCijena": 59,
+  "provjeri": [
+    "Uzrast 2+ godine preuzet je sa stranice Toddla — potvrdi kod dobavljača."
+  ],
+  "hero": {
+    "naslov": "Montessori putna torbica za mirno putovanje",
+    "podnaslov": "8 aktivnosti u jednoj torbici, za 2–5 godina",
+    "dugme": "PORUČI SADA",
+    "dugmeDolje": "Poruči torbicu",
+    "glavnaSlika": {
+      "opis": "Dijete sjedi u autosjedalici i igra se otvorenom torbicom na krilu.",
+      "referenca": "Toddla — 4. fotografija u galeriji"
+    },
+    "galerija": [
+      { "opis": "Torbica zatvorena, vidi se ručka i veličina u odnosu na dječiju ruku.", "referenca": "Toddla — 1. fotografija" },
+      { "opis": "Torbica otvorena, sve 8 aktivnosti poredane jedna do druge.", "referenca": "Toddla — 2. fotografija" },
+      { "opis": "Izbliza: dijete zakopčava dugme na aktivnosti s dugmićima." }
+    ]
+  },
+  "paketi": [
+    { "naziv": "1 torbica", "kolicina": 1, "cijena": 39, "staraCijena": 59, "oznaka": "", "istaknut": true },
+    { "naziv": "2 torbice", "kolicina": 2, "cijena": 69, "staraCijena": 118, "oznaka": "NAJPOPULARNIJE", "istaknut": false }
+  ],
+  "sekcije": [
+    {
+      "vrsta": "tekst",
+      "tekst": "Duga vožnja, a dijete **mirno sjedi i igra se** — bez telefona i bez plakanja."
+    },
+    {
+      "vrsta": "social_proof",
+      "tekst": "Preko 500 zadovoljnih porodica",
+      "linija2": "prosječna ocjena 4.8/5"
+    },
+    {
+      "vrsta": "naslov_tekst",
+      "naslov": "Kad „jesmo li stigli?“ krene već nakon 10 minuta",
+      "tekst": "Svaki roditelj zna taj trenutak. Telefon pomogne na pet minuta, a onda opet nervoza.\nOva torbica ima **8 aktivnosti** koje dijete rješava samo, svojim rukama."
+    },
+    {
+      "vrsta": "gif",
+      "opis": "Dijete otvara čičak, vadi aktivnost i zakopčava dugme — 3 do 5 sekundi.",
+      "referenca": "Toddla — video na dnu stranice"
+    },
+    {
+      "vrsta": "naslov",
+      "tekst": "ŠTA SVE DIJETE VJEŽBA",
+      "velicina": "M"
+    },
+    {
+      "vrsta": "benefiti",
+      "naslov": "Uči dok se igra",
+      "stavke": [
+        "Zakopčavanje dugmadi i patentnog zatvarača",
+        "Vezanje pertle na velikim rupicama",
+        "Prepoznavanje boja i oblika",
+        "Strpljenje i koncentraciju — bez ekrana"
+      ]
+    },
+    {
+      "vrsta": "slika_tekst",
+      "raspored": "slika-lijevo",
+      "naslov": "Stane u svaku torbu",
+      "tekst": "Dimenzije **30 × 22 cm**, teži manje od pola kilograma. Ručka da je dijete samo nosi.",
+      "opis": "Torbica stoji u ženskoj torbi ili rancu, vidi se da zauzima malo mjesta.",
+      "referenca": "Toddla — 6. fotografija"
+    },
+    {
+      "vrsta": "koraci",
+      "naslov": "Kako se koristi",
+      "stavke": [
+        "Otvori torbicu i stavi je djetetu na krilo",
+        "Dijete bira aktivnost koju želi",
+        "Kad završi, sve se zatvori čičkom i spremi"
+      ]
+    },
+    {
+      "vrsta": "galerija",
+      "stavke": [
+        { "opis": "Aktivnost s pertlama izbliza." },
+        { "opis": "Aktivnost s oblicima i bojama izbliza.", "referenca": "Toddla — 8. fotografija" }
+      ]
+    },
+    {
+      "vrsta": "isticanja",
+      "naslov": "Zašto je roditelji vole",
+      "stavke": [
+        { "naslov": "Bez ekrana", "tekst": "Dijete je zaposleno rukama, ne telefonom." },
+        { "naslov": "Bez nereda", "tekst": "Ništa ne ispada, sve je prišiveno." },
+        { "naslov": "Pere se", "tekst": "Na ruke, u mlakoj vodi." }
+      ]
+    },
+    {
+      "vrsta": "video",
+      "opis": "Kratak video: roditelj u restoranu, dijete se 20 sekundi mirno igra torbicom.",
+      "provjeri": "Ako nemaš ovakav video, obriši ovaj blok."
+    },
+    {
+      "vrsta": "u_kutiji",
+      "naslov": "Šta stiže u paketu?",
+      "stavke": ["1x Montessori putna torbica", "8 aktivnosti (prišivene)"],
+      "napomena": "Sadrži sitne dijelove — igra uz nadzor odrasle osobe."
+    },
+    {
+      "vrsta": "trust",
+      "naslov": "100% SIGURNA KUPOVINA",
+      "stavke": ["Plaćanje pouzećem", "Dostava širom BiH za 1–3 dana"],
+      "oznaka": "🛡️ 14 dana garancije za povrat"
+    },
+    { "vrsta": "divider" },
+    {
+      "vrsta": "recenzije",
+      "naslov": "Roditelji koji su već kupili kod nas ♥️"
+    },
+    {
+      "vrsta": "faq",
+      "stavke": [
+        { "pitanje": "Za koji uzrast je torbica?", "odgovor": "Za djecu od 2 do 5 godina." },
+        { "pitanje": "Može li se prati?", "odgovor": "Da, na ruke u mlakoj vodi." }
+      ]
+    },
+    { "vrsta": "spacer", "velicina": "S" },
+    {
+      "vrsta": "cta",
+      "naslov": "Sljedeće putovanje neka bude mirno",
+      "tekst": "Plaćaš tek kad paket stigne.",
+      "dugme": "PORUČI TORBICU"
+    }
+  ]
+}

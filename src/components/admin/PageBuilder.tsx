@@ -59,6 +59,12 @@ function newBlockId() {
   return `blk_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
 }
 
+/** Uputa se vidi i u zatvorenoj listi dok posao nije gotov: medij bez fajla ili skriveni podsjetnik. */
+function cekaAdmina(b: Block): boolean {
+  if (b.type === "slika" || b.type === "gif" || b.type === "video" || b.type === "slika_tekst") return !b.data.url;
+  return b.hidden === true && b.type === "divider";
+}
+
 function SortableBlock({
   block,
   index,
@@ -193,6 +199,16 @@ function SortableBlock({
           </button>
         </div>
       </div>
+
+      {!open && block.uputa && cekaAdmina(block) ? (
+        <div
+          className="adm-block-uputa"
+          style={{ margin: "0 12px 12px", cursor: "pointer" }}
+          onClick={onToggleOpen}
+        >
+          💡 {block.uputa}
+        </div>
+      ) : null}
 
       {open ? (
         <div className="adm-block-body">
