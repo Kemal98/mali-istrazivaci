@@ -32,6 +32,7 @@ export default function DawnHeader({
     // ostaje vidljiva i klikabilna dok se skrola, ne samo header.
     <div className="dawn-topbar-wrap">
       <BookOrderTrigger
+        uKorpi="otvori"
         className="dawn-announce"
         aria-label="Naruči odmah, kliknite za narudžbu"
       >
@@ -64,7 +65,7 @@ export default function DawnHeader({
             <Link href="/">Svi proizvodi</Link>
             <a href="#kontakt">Kontakt</a>
           </nav>
-          <BookOrderTrigger className="dawn-cart-btn" aria-label="Naruči">
+          <BookOrderTrigger uKorpi="otvori" korpaBroj className="dawn-cart-btn" aria-label="Naruči">
             <svg
               viewBox="0 0 24 24"
               fill="none"
