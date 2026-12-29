@@ -1,6 +1,6 @@
 import "server-only";
 
-import { sql, nowIso, newId } from "@/lib/cms/db";
+import { sql, nowIso, newId, transakcija } from "@/lib/cms/db";
 import { batchUnitCost } from "./types";
 
 type Row = Record<string, unknown>;
@@ -30,7 +30,7 @@ export async function consumeFifo(
 ): Promise<ConsumeResult | null> {
   if (quantity <= 0) return { consumed: [], uncoveredQty: 0, uncoveredUnitCost: 0 };
   try {
-    return await sql().begin(async (tx) => {
+    return await transakcija(async (tx) => {
       const batches = await tx<Row[]>`
         SELECT id, preostalo, cijena_po_komadu, dodatni_troskovi, nabavljeno_kolicina
           FROM nabavke_partije
@@ -89,7 +89,7 @@ export async function consumeFifo(
  */
 export async function reverseConsumption(orderId: string): Promise<void> {
   try {
-    await sql().begin(async (tx) => {
+    await transakcija(async (tx) => {
       const rows = await tx<Row[]>`
         SELECT id, batch_id, quantity FROM nabavke_potrosnja
          WHERE order_id = ${orderId} AND reversed_at IS NULL

@@ -1,4 +1,4 @@
-import { newId, nowIso, parseJson, sql } from "./db";
+import { newId, nowIso, parseJson, sql, transakcija } from "./db";
 import {
   Block,
   GlobalSettings,
@@ -742,7 +742,7 @@ export async function softDeleteReview(id: string) {
 export async function reorderReviews(ids: string[]) {
   if (!ids.length) return;
   // Jedna transakcija — ili se cijeli novi redoslijed upiše, ili ništa
-  await sql().begin(async (tx) => {
+  await transakcija(async (tx) => {
     for (let i = 0; i < ids.length; i++) {
       await tx`UPDATE reviews SET sort_order = ${i} WHERE id = ${ids[i]}`;
     }
