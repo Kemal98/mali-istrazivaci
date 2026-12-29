@@ -28,12 +28,34 @@ export interface SubmitOrderInput {
   shippingPrice: number;
   /** Polja koja postojeći Apps Script koristi za Meta CAPI (eventId itd.). */
   sheetExtras?: Record<string, unknown>;
+  /** Server šalje Meta Conversions API Purchase (CMS checkout) — vidi lib/meta/capi.ts. */
+  metaCapi?: boolean;
+}
+
+/** Stvarni podaci narudžbe za Meta Purchase (vraća ih server). */
+export interface MetaPurchase {
+  eventId: string;
+  value: number;
+  contents: { id: string; quantity: number; item_price: number }[];
+}
+
+/**
+ * URL za /hvala koji nosi podatke za Purchase pixel (content_ids, količine,
+ * event_id za deduplikaciju sa serverom) — vidi HvalaContent.tsx.
+ */
+export function hvalaUrl(proizvod: string, purchase: MetaPurchase): string {
+  const c = purchase.contents.map((x) => `${x.id}:${x.quantity}:${x.item_price}`).join(",");
+  return (
+    `/hvala?proizvod=${encodeURIComponent(proizvod)}&value=${purchase.value}` +
+    `&eid=${encodeURIComponent(purchase.eventId)}&c=${encodeURIComponent(c)}`
+  );
 }
 
 export interface SubmitOrderResult {
   ok: boolean;
   orderNumber?: string;
   error?: string;
+  purchase?: MetaPurchase;
 }
 
 /**
@@ -96,12 +118,13 @@ export async function submitOrder(
       ok?: boolean;
       orderNumber?: string;
       error?: string;
+      purchase?: MetaPurchase;
     };
 
     if (!res.ok) {
       return { ok: false, error: data?.error || "Greška pri slanju narudžbe." };
     }
-    return { ok: true, orderNumber: data.orderNumber };
+    return { ok: true, orderNumber: data.orderNumber, purchase: data.purchase };
   } catch {
     return {
       ok: false,

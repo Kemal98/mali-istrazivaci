@@ -11,6 +11,7 @@ import BookStickyBar from "@/components/BookStickyBar";
 import RattleReviews from "@/components/RattleReviews";
 import CmsHero from "@/components/cms/CmsHero";
 import CmsCheckout from "@/components/cms/CmsCheckout";
+import CmsPixel from "@/components/cms/CmsPixel";
 import { CmsBlocks, IntroDescription, splitIntroSections } from "@/components/cms/CmsBlocks";
 import { getPublishedBySlug, listPublishedReviews, getSettings } from "@/lib/cms/repo";
 
@@ -29,9 +30,9 @@ import { getPublishedBySlug, listPublishedReviews, getSettings } from "@/lib/cms
  * ta sekcija ostaje svoja, fiksna komponenta, dok je sve ostalo
  * (hero/cijena/tekst/slike/paketi) sad iz baze.
  *
- * BEZ <CmsPixel> namjerno — PixelEvents.tsx već pali ViewContent za ovu
- * tačnu putanju (vidi PRODUCT_PIXEL mapu), pa bi CmsPixel izazvao
- * DUPLI ViewContent event.
+ * ViewContent šalje <CmsPixel> (s ID-em proizvoda za Meta katalog) —
+ * ova putanja je zato izbačena iz PRODUCT_PIXEL mape u PixelEvents.tsx,
+ * da event ne ode dvaput.
  */
 export const revalidate = 300;
 
@@ -116,6 +117,7 @@ export default async function RotirajuceZveckePage() {
             ) : null}
             <DawnFooter />
             <BookStickyBar text={hero.stickyCtaTekst || undefined} />
+            <CmsPixel naziv={naziv} vrijednost={cijena} productId={p.id} />
           </VariantProvider>
           </BundleProvider>
         </BookCheckoutModalProvider>

@@ -146,6 +146,9 @@ export interface Order {
   /** id GLAVNE narudžbe ako je ovo cross-sell dodatak uz nju — "" = standardna narudžba. */
   linkedOrderId: string;
 
+  /** Slug prodajne kolekcije preko koje je stavka naručena — "" = obična narudžba (vidi kolekcije.sql). */
+  kolekcija?: string;
+
   /** id ORIGINALNE narudžbe ako je ovo zamjena za pogrešno poslan artikal — "" = standardna narudžba. */
   replacesOrderId: string;
   /** Kad je admin označio da je kurir pokupio pogrešan artikal nazad (samo evidencija, ne poziva kurira). */

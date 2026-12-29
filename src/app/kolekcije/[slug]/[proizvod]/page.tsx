@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CmsProductPage from "@/components/cms/CmsProductPage";
 import { getPublishedBySlug, listPublishedReviews } from "@/lib/cms/repo";
-import { getAktivnaAkcija, uAkcijskiProizvod } from "@/lib/akcije/repo";
+import { getKolekcijaStranica } from "@/lib/kolekcije/repo";
+import { faza } from "@/lib/kolekcije/types";
 
-// Puna stranica proizvoda otvorena IZ AKCIJE — ista kao /<slug>, samo
-// dugmad dodaju u korpu i kupac se vraća na listu akcije. Obična stranica
-// proizvoda (/<slug>, za reklame s impulsivnom kupovinom) ostaje netaknuta.
+// Puna stranica proizvoda otvorena IZ KOLEKCIJE — ista kao /<slug>, samo
+// dugmad dodaju u zajedničku korpu i kupac se vraća na kolekciju. Obična
+// stranica proizvoda (/<slug>, reklame s impulsivnom kupovinom) ostaje
+// netaknuta, i njen URL se ne mijenja.
 export const revalidate = 300;
 
 type Props = { params: Promise<{ slug: string; proizvod: string }> };
@@ -22,18 +24,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function AkcijaProizvodPage({ params }: Props) {
+export default async function KolekcijaProizvodPage({ params }: Props) {
   const { slug, proizvod } = await params;
-  const [akcija, p] = await Promise.all([getAktivnaAkcija(slug), getPublishedBySlug(proizvod)]);
-  if (
-    !akcija ||
-    !p ||
-    !p.publishedHero ||
-    !p.publishedSections ||
-    !p.publishedData ||
-    p.publishedData.cijena === null ||
-    p.shopKategorija !== akcija.kategorija
-  )
+  const [s, p] = await Promise.all([getKolekcijaStranica(slug), getPublishedBySlug(proizvod)]);
+  const kp = s?.proizvodi.find((x) => x.slug === proizvod);
+  if (!s || !p || !kp || faza(s.kolekcija) !== "aktivna" || !p.publishedHero || !p.publishedSections || !p.publishedData)
     notFound();
 
   const d = p.publishedData;
@@ -52,9 +47,10 @@ export default async function AkcijaProizvodPage({ params }: Props) {
       socialProofAktivno={p.publishedSocialProofAktivno}
       socialProofPozicija={p.publishedSocialProofPozicija}
       korpa={{
-        akcijaSlug: akcija.slug,
-        akcijaNaslov: akcija.naslov,
-        proizvod: uAkcijskiProizvod(akcija, p),
+        kolekcija: { slug: s.kolekcija.slug, naslov: s.kolekcija.naslov },
+        postavke: s.postavke,
+        preporuke: s.proizvodi.filter((x) => x.id !== kp.id && !x.rasprodano).slice(0, 12),
+        proizvod: kp,
       }}
     />
   );

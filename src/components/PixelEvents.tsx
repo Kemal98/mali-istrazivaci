@@ -16,7 +16,6 @@ declare global {
 const PRODUCT_PIXEL: { path: string; content_name: string; value: number }[] = [
   { path: "/edukativna-knjiga", content_name: "Interaktivna Montessori knjiga", value: 15 },
   { path: "/blinger-aparat-za-kosu", content_name: "Sparkling Diamond aparat za ukrašavanje kose", value: 24 },
-  { path: "/rotirajuce-zvecke", content_name: "Vesele rotirajuće zvečke", value: 19 },
   { path: "/projektor-za-crtanje", content_name: "Projektor za crtanje", value: 26 },
 ];
 const DEFAULT_CONTENT = { content_name: "SAT MIRA set 3u1", value: 29 };
@@ -52,7 +51,10 @@ export default function PixelEvents() {
       const target = (e.target as HTMLElement)?.closest(
         'a[href="#naruci"]'
       );
-      if (!target || fired.current || !window.fbq) return;
+      // Samo stare ručno pisane stranice (mapa gore + SAT MIRA). CMS
+      // stranice šalju svoj InitiateCheckout iz CmsCheckout (s ID-em
+      // proizvoda) — ranije je ovdje za njih odlazio "SAT MIRA set 3u1".
+      if (!target || fired.current || !window.fbq || !(match || isDefaultPath)) return;
       fired.current = true;
       window.fbq("track", "InitiateCheckout", {
         ...content,

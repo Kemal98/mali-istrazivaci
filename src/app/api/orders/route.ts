@@ -21,6 +21,8 @@ import { createOrder, syncOrderToSheet } from "@/lib/orders/service";
  * već uspjele i bez potrebe držalo kupca na ekranu.
  */
 
+import { capiConfigured, kontekstIzZahtjeva, purchaseEventId, sendPurchase } from "@/lib/meta/capi";
+
 function clientIp(request: Request): string {
   // Vercel postavlja x-forwarded-for; prvi unos je stvarni klijent
   const fwd = request.headers.get("x-forwarded-for") ?? "";
@@ -69,6 +71,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: res.error }, { status: res.status });
     }
 
+    // Meta Purchase: event_id je izveden iz idempotency ključa, isti kao u
+    // browseru (/hvala) — deduplikacija. Samo CMS checkout šalje metaCapi
+    // (SAT MIRA Purchase i dalje šalje Apps Script, ne smije se duplirati).
+    const metaEventId = purchaseEventId(String(body.idempotencyKey ?? ""));
+    const narudzbe = [res.order, ...(res.linkedOrder ? [res.linkedOrder] : [])];
+    if (!res.duplicate && body.metaCapi === true && capiConfigured()) {
+      const ctx = kontekstIzZahtjeva(request, clientIp(request));
+      after(() => sendPurchase(narudzbe, metaEventId, ctx));
+    }
+
     // Sheet se puni tek nakon što kupac dobije odgovor. Ponovni pokušaj
     // (duplicate) se NE sinhronizuje opet — red je već upisan prvi put.
     if (!res.duplicate) {
@@ -92,6 +104,14 @@ export async function POST(request: Request) {
       ok: true,
       orderNumber: res.order.orderNumber,
       duplicate: res.duplicate,
+      // stvarni podaci narudžbe za browser Purchase na /hvala (isti event_id kao CAPI)
+      purchase: {
+        eventId: metaEventId,
+        value: Math.round(narudzbe.reduce((s, o) => s + o.totalPrice, 0) * 100) / 100,
+        contents: narudzbe
+          .filter((o) => o.productId)
+          .map((o) => ({ id: o.productId, quantity: o.quantity, item_price: o.unitPrice })),
+      },
     });
   } catch (e) {
     // Ovdje se stiže samo ako je baza nedostupna. Tada narudžba stvarno

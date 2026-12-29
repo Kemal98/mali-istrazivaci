@@ -75,6 +75,7 @@ function rowToOrder(r: Row): Order {
     source: s(r.source),
 
     linkedOrderId: s(r.linked_order_id),
+    kolekcija: s(r.kolekcija),
 
     replacesOrderId: s(r.replaces_order_id),
     wrongItemPickedUpAt: r.wrong_item_picked_up_at ? s(r.wrong_item_picked_up_at) : null,
@@ -818,6 +819,17 @@ export async function setStatus(
     await consumeFifo(cur.productId, id, cur.quantity);
   }
 
+  // Povezane stavke (korpa iz kolekcije, cross-sell dodatak, naknadno
+  // dodan proizvod) su u ISTOJ pošiljci — prate status glavne narudžbe.
+  // Samo one koje su bile u istom statusu kao glavna (ako je admin neku
+  // stavku posebno promijenio, to se ne gazi). Svaka stavka ide kroz
+  // ovu istu funkciju: svoj zapis u historiji i svoje FIFO zalihe.
+  if (!cur.linkedOrderId) {
+    for (const l of await listLinkedOrders([id])) {
+      if (l.status === cur.status) await setStatus(l.id, status, actor);
+    }
+  }
+
   return getOrder(id);
 }
 
@@ -1181,11 +1193,13 @@ export async function recentOrderCount(
   const p = phoneNormalized
     ? await db<Row[]>`SELECT COUNT(*) AS c FROM orders
                        WHERE phone_normalized = ${phoneNormalized}
-                         AND created_at >= ${since}`
+                         AND created_at >= ${since}
+                         AND linked_order_id = ''`
     : ([{ c: 0 }] as Row[]);
   const i = clientIp
     ? await db<Row[]>`SELECT COUNT(*) AS c FROM orders
-                       WHERE client_ip = ${clientIp} AND created_at >= ${since}`
+                       WHERE client_ip = ${clientIp} AND created_at >= ${since}
+                         AND linked_order_id = ''`
     : ([{ c: 0 }] as Row[]);
   return { byPhone: n(p[0]?.c), byIp: n(i[0]?.c) };
 }

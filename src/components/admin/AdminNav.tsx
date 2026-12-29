@@ -16,7 +16,8 @@ const ITEMS = [
   // MESSENGER_INBOX_PAUSED u api/webhooks/messenger/route.ts.
   { href: "/admin/pocetna", label: "POČETNA STRANICA", ico: "🏠" },
   { href: "/admin/products", label: "PROIZVODI", ico: "▤" },
-  { href: "/admin/akcije", label: "AKCIJE (KORPA)", ico: "🛒" },
+  { href: "/admin/kolekcije", label: "KOLEKCIJE", ico: "🛒" },
+  { href: "/admin/meta-katalog", label: "META KATALOG", ico: "🛍" },
   { href: "/admin/troskovi", label: "TROŠKOVI REKLAMA", ico: "📣" },
   { href: "/admin/nabavke", label: "ZALIHE I NABAVKE", ico: "📦" },
   { href: "/admin/presjeci", label: "PRESJECI ZARADE", ico: "📐" },

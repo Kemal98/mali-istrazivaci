@@ -20,10 +20,11 @@ import {
   Toggle,
 } from "./fields";
 import { slugify } from "@/lib/cms/slug";
+import MetaKatalogTab from "./MetaKatalogTab";
 import type { Block, GlobalSettings, Hero, Product, ProductBundle, ProductUpsell, Review, Seo, SocialProofPozicija } from "@/lib/cms/types";
 import { CATEGORY_KEYS, CATEGORY_LABELS } from "@/lib/home/types";
 
-type Tab = "osnovno" | "hero" | "sadrzaj" | "recenzije" | "seo";
+type Tab = "osnovno" | "hero" | "sadrzaj" | "recenzije" | "seo" | "meta";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "osnovno", label: "Osnovno" },
@@ -31,6 +32,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "sadrzaj", label: "Sadržaj stranice" },
   { id: "recenzije", label: "Recenzije" },
   { id: "seo", label: "SEO" },
+  { id: "meta", label: "META KATALOG" },
 ];
 
 interface Draft {
@@ -908,6 +910,8 @@ export default function ProductEditor({
           />
         </div>
       ) : null}
+
+      {tab === "meta" ? <MetaKatalogTab product={saved} /> : null}
 
       {tab === "seo" ? (
         <div className="adm-card">

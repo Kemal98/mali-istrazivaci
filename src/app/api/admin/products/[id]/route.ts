@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { KOLEKCIJE_TAG } from "@/lib/kolekcije/repo";
 import {
   duplicateProduct,
   getProduct,
@@ -66,6 +67,8 @@ export async function PATCH(request: Request, { params }: Ctx) {
 
   const product = await updateProduct(id, patch);
   if (!product) return NextResponse.json({ error: "Nema proizvoda." }, { status: 404 });
+  // "rasprodano" važi odmah (bez objave) — i na karticama u kolekcijama
+  if (patch.rasprodano !== undefined) revalidateTag(KOLEKCIJE_TAG, { expire: 0 });
   return NextResponse.json({ product });
 }
 
@@ -86,6 +89,8 @@ export async function POST(request: Request, { params }: Ctx) {
       revalidatePath(`/${res.slug}`);
       revalidatePath("/");
     }
+    // kartice u prodajnim kolekcijama čitaju objavljenu verziju proizvoda
+    revalidateTag(KOLEKCIJE_TAG, { expire: 0 });
     return NextResponse.json({ product: await getProduct(id) });
   }
 
@@ -95,6 +100,7 @@ export async function POST(request: Request, { params }: Ctx) {
       revalidatePath(`/${slug}`);
       revalidatePath("/");
     }
+    revalidateTag(KOLEKCIJE_TAG, { expire: 0 });
     return NextResponse.json({ product: await getProduct(id) });
   }
 
@@ -120,5 +126,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     revalidatePath(`/${slug}`);
     revalidatePath("/");
   }
+  revalidateTag(KOLEKCIJE_TAG, { expire: 0 });
   return NextResponse.json({ ok: true });
 }

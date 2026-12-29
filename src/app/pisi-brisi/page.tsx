@@ -111,7 +111,7 @@ export default async function PisiBrisiPage() {
             ) : null}
             <DawnFooter />
             <BookStickyBar text={hero.stickyCtaTekst || undefined} />
-            <CmsPixel naziv={naziv} vrijednost={cijena} />
+            <CmsPixel naziv={naziv} vrijednost={cijena} productId={p.id} />
           </VariantProvider>
           </BundleProvider>
         </BookCheckoutModalProvider>

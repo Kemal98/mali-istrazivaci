@@ -1,11 +1,13 @@
 import { NextResponse, after } from "next/server";
 import { syncOrderToSheet } from "@/lib/orders/service";
-import { createKorpaOrder } from "@/lib/akcije/order";
+import { createKorpaOrder } from "@/lib/kolekcije/order";
+import { capiConfigured, kontekstIzZahtjeva, purchaseEventId, sendPurchase } from "@/lib/meta/capi";
 
 /**
- * JAVNI endpoint za narudžbu iz korpe (akcijske stranice /akcija/...).
+ * JAVNI endpoint za narudžbu iz zajedničke korpe (kolekcije /kolekcije/...).
  * Ista pravila kao /api/orders: provjera, honeypot, rate limit, idempotency,
- * cijene iz baze — vidi createKorpaOrder u lib/akcije/order.ts.
+ * cijene i dostava iz baze — vidi createKorpaOrder u lib/kolekcije/order.ts.
+ * Rezultat: JEDNA narudžba (glavni red + povezane stavke).
  */
 
 function clientIp(request: Request): string {
@@ -24,13 +26,14 @@ export async function POST(request: Request) {
   try {
     const res = await createKorpaOrder({
       idempotencyKey: body.idempotencyKey,
-      akcijaSlug: body.akcijaSlug,
+      kolekcija: body.kolekcija,
       customerName: body.customerName,
       phone: body.phone,
       address: body.address,
       city: body.city,
       godine: body.godine,
       stavke: body.stavke,
+      ocekivanoUkupno: body.ocekivanoUkupno,
       attribution:
         body.attribution && typeof body.attribution === "object"
           ? (body.attribution as Record<string, unknown>)
@@ -39,7 +42,18 @@ export async function POST(request: Request) {
       clientIp: clientIp(request),
     });
 
-    if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+    if (!res.ok)
+      return NextResponse.json(
+        { error: res.error, ...(res.provjera ? { provjera: res.provjera } : {}) },
+        { status: res.status }
+      );
+
+    const metaEventId = purchaseEventId(String(body.idempotencyKey ?? ""));
+    if (!res.duplicate && body.metaCapi === true && capiConfigured()) {
+      const ctx = kontekstIzZahtjeva(request, clientIp(request));
+      const orders = res.orders;
+      after(() => sendPurchase(orders, metaEventId, ctx));
+    }
 
     if (!res.duplicate) {
       const orders = res.orders;
@@ -59,6 +73,13 @@ export async function POST(request: Request) {
       orderNumber: res.orders[0].orderNumber,
       ukupno: res.ukupno,
       nazivi: res.nazivi,
+      purchase: {
+        eventId: metaEventId,
+        value: res.ukupno,
+        contents: res.orders
+          .filter((o) => o.productId)
+          .map((o) => ({ id: o.productId, quantity: o.quantity, item_price: o.unitPrice })),
+      },
     });
   } catch (e) {
     console.error("[korpa] createKorpaOrder pao:", e);

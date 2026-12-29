@@ -35,6 +35,91 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+/** Naziv kolekcije iz napomene koju korpa upisuje ("Kolekcija: <naslov> · stavka i/n"). */
+function kolekcijaIzNapomene(note: string): string {
+  return /^Kolekcija: (.+?) · stavka \d+\/\d+/.exec(note)?.[1] ?? "";
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Cijela narudžba kad ima više stavki (korpa iz kolekcije, cross-sell
+ * dodatak, naknadno dodan proizvod): jedan broj, jedan kupac, jedna
+ * pošiljka i JEDNA otkupnina — tačno ono što kurir naplaćuje.
+ */
+function StavkeNarudzbe({ order, addOns }: { order: Order; addOns: Order[] }) {
+  const sve = [order, ...addOns];
+  const proizvodi = r2(sve.reduce((s, o) => s + o.subtotal, 0));
+  const dostava = r2(sve.reduce((s, o) => s + o.shippingPrice, 0));
+  const popust = r2(sve.reduce((s, o) => s + (o.discount || 0), 0));
+  const ukupno = r2(sve.reduce((s, o) => s + o.totalPrice, 0));
+  const kolekcija = kolekcijaIzNapomene(order.note);
+  return (
+    <div className="adm-card">
+      <div className="adm-card-title">Stavke narudžbe ({sve.length}) — jedna pošiljka</div>
+      {kolekcija ? (
+        <p className="adm-hint" style={{ marginTop: 0 }}>
+          🛒 Naručeno iz kolekcije: <b>{kolekcija}</b>
+        </p>
+      ) : null}
+      <div className="adm-table-wrap" style={{ marginBottom: 12 }}>
+        <table className="adm-table">
+          <thead>
+            <tr>
+              <th>Proizvod</th>
+              <th>Kol.</th>
+              <th>Cijena/kom</th>
+              <th>Ukupno</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sve.map((o) => {
+              const varijanta = /Varijanta: (?:\d+x )?([^|]+)/.exec(o.note)?.[1]?.trim();
+              return (
+                <tr key={o.id}>
+                  <td>
+                    {o.id === order.id ? (
+                      o.productName
+                    ) : (
+                      <Link href={`/admin/orders/${o.id}`}>{o.productName}</Link>
+                    )}
+                    {varijanta ? <div className="adm-hint">{varijanta}</div> : null}
+                  </td>
+                  <td>{o.quantity}</td>
+                  <td>{o.unitPrice} KM</td>
+                  <td>{o.subtotal} KM</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="adm-money-row">
+        <span>Proizvodi</span>
+        <b>{proizvodi} KM</b>
+      </div>
+      <div className="adm-money-row">
+        <span>Dostava</span>
+        <b>{dostava} KM</b>
+      </div>
+      {popust ? (
+        <div className="adm-money-row">
+          <span>Popust</span>
+          <b>−{popust} KM</b>
+        </div>
+      ) : null}
+      <div className="adm-money-row adm-money-total">
+        <span>KURIR NAPLATI ZA CIJELU POŠILJKU</span>
+        <b>{ukupno} KM</b>
+      </div>
+      <p className="adm-hint" style={{ marginTop: 10 }}>
+        A2B izvoz ove stavke šalje kao jednu pošiljku s jednom otkupninom. Promjena statusa ove (glavne)
+        narudžbe važi i za stavke; zarada i zalihe se vode po svakoj stavci.
+      </p>
+    </div>
+  );
+}
+
 /** Ljudski opis jednog zapisa iz audit loga. */
 function eventText(e: OrderEvent): string {
   if (e.kind === "created") return "Narudžba primljena";
@@ -475,6 +560,10 @@ export default function OrderDetail({
               dostava ide kuriru.
             </p>
           </div>
+
+          {!mainOrder && addOns.length > 0 ? (
+            <StavkeNarudzbe order={order} addOns={addOns} />
+          ) : null}
 
           <div className="adm-card">
             <div className="adm-card-title">Dostava</div>

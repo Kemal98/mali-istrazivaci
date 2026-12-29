@@ -89,23 +89,28 @@ export interface Kpi {
   cancellationRate: number;
 }
 
+// NARUDŽBA = glavni red. Povezani redovi (linked_order_id — cross-sell
+// dodatak, "dodaj proizvod naknadno", stavke iz korpe kolekcije) su
+// STAVKE iste narudžbe/pošiljke: ulaze u prihod (svaka ima svoj
+// subtotal), ali se ne broje kao zasebne narudžbe. topProducts() namjerno
+// broji sve redove — tamo je red = prodaja tog proizvoda.
 export async function kpi(p: Period = {}): Promise<Kpi> {
   const db = sql();
   const rows = await db<Row[]>`
     SELECT
-      COUNT(*)::int AS orders,
+      COUNT(*) FILTER (WHERE linked_order_id = '')::int AS orders,
       -- prihod = samo proizvodi; dostava ide kuriru i nije zarada
       COALESCE(SUM(subtotal), 0) AS revenue,
       COALESCE(SUM(subtotal) FILTER (WHERE status = 'DELIVERED'), 0) AS realized,
       COALESCE(SUM(total_price), 0) AS collected,
       COALESCE(SUM(shipping_price), 0) AS shipping,
-      COUNT(*) FILTER (WHERE status = 'NEW')::int       AS c_new,
-      COUNT(*) FILTER (WHERE status = 'CONFIRMED')::int AS c_confirmed,
-      COUNT(*) FILTER (WHERE status = 'PACKING')::int   AS c_packing,
-      COUNT(*) FILTER (WHERE status = 'SHIPPED')::int   AS c_shipped,
-      COUNT(*) FILTER (WHERE status = 'DELIVERED')::int AS c_delivered,
-      COUNT(*) FILTER (WHERE status = 'RETURNED')::int  AS c_returned,
-      COUNT(*) FILTER (WHERE status = 'CANCELLED')::int AS c_cancelled
+      COUNT(*) FILTER (WHERE status = 'NEW' AND linked_order_id = '')::int       AS c_new,
+      COUNT(*) FILTER (WHERE status = 'CONFIRMED' AND linked_order_id = '')::int AS c_confirmed,
+      COUNT(*) FILTER (WHERE status = 'PACKING' AND linked_order_id = '')::int   AS c_packing,
+      COUNT(*) FILTER (WHERE status = 'SHIPPED' AND linked_order_id = '')::int   AS c_shipped,
+      COUNT(*) FILTER (WHERE status = 'DELIVERED' AND linked_order_id = '')::int AS c_delivered,
+      COUNT(*) FILTER (WHERE status = 'RETURNED' AND linked_order_id = '')::int  AS c_returned,
+      COUNT(*) FILTER (WHERE status = 'CANCELLED' AND linked_order_id = '')::int AS c_cancelled
      FROM orders WHERE ${within(p)}`;
 
   const r = rows[0] ?? {};
@@ -160,7 +165,7 @@ export async function dailySeries(p: Period): Promise<DayPoint[]> {
     SELECT
       to_char((created_at::timestamptz) AT TIME ZONE 'Europe/Sarajevo',
               'YYYY-MM-DD') AS day,
-      COUNT(*)::int AS orders,
+      COUNT(*) FILTER (WHERE linked_order_id = '')::int AS orders,
       COALESCE(SUM(subtotal), 0) AS revenue,
       COALESCE(SUM(subtotal) FILTER (WHERE status = 'DELIVERED'), 0) AS realized
      FROM orders WHERE ${within(p)}
@@ -264,10 +269,10 @@ export async function topCities(p: Period, limit = 15): Promise<CityStat[]> {
   const rows = await db<Row[]>`
     SELECT
       initcap(trim(city)) AS city,
-      COUNT(*)::int AS orders,
+      COUNT(*) FILTER (WHERE linked_order_id = '')::int AS orders,
       COALESCE(SUM(subtotal), 0) AS revenue,
-      COUNT(*) FILTER (WHERE status = 'DELIVERED')::int AS delivered,
-      COUNT(*) FILTER (WHERE status = 'RETURNED')::int  AS returned
+      COUNT(*) FILTER (WHERE status = 'DELIVERED' AND linked_order_id = '')::int AS delivered,
+      COUNT(*) FILTER (WHERE status = 'RETURNED' AND linked_order_id = '')::int  AS returned
      FROM orders WHERE ${within(p)} AND trim(city) <> ''
      GROUP BY initcap(trim(city))
      ORDER BY orders DESC, revenue DESC
@@ -300,11 +305,11 @@ export async function bySource(p: Period): Promise<SourceStat[]> {
   const rows = await db<Row[]>`
     SELECT
       ${CHANNEL_SQL()} AS channel,
-      COUNT(*)::int AS orders,
+      COUNT(*) FILTER (WHERE linked_order_id = '')::int AS orders,
       COALESCE(SUM(subtotal), 0) AS revenue,
       COALESCE(SUM(subtotal) FILTER (WHERE status = 'DELIVERED'), 0) AS realized,
-      COUNT(*) FILTER (WHERE status = 'DELIVERED')::int AS delivered,
-      COUNT(*) FILTER (WHERE status = 'RETURNED')::int  AS returned
+      COUNT(*) FILTER (WHERE status = 'DELIVERED' AND linked_order_id = '')::int AS delivered,
+      COUNT(*) FILTER (WHERE status = 'RETURNED' AND linked_order_id = '')::int  AS returned
      FROM orders WHERE ${within(p)}
      GROUP BY 1
      ORDER BY orders DESC`;
@@ -349,10 +354,10 @@ export async function byCampaign(
     SELECT
       utm_campaign AS campaign,
       utm_content  AS content,
-      COUNT(*)::int AS orders,
+      COUNT(*) FILTER (WHERE linked_order_id = '')::int AS orders,
       COALESCE(SUM(subtotal), 0) AS revenue,
       COALESCE(SUM(subtotal) FILTER (WHERE status = 'DELIVERED'), 0) AS realized,
-      COUNT(*) FILTER (WHERE status = 'RETURNED')::int AS returned
+      COUNT(*) FILTER (WHERE status = 'RETURNED' AND linked_order_id = '')::int AS returned
      FROM orders
      WHERE ${within(p)} AND (utm_campaign <> '' OR utm_content <> '')
      GROUP BY utm_campaign, utm_content
@@ -380,7 +385,7 @@ export interface StatusStat {
 export async function byStatus(p: Period): Promise<StatusStat[]> {
   const db = sql();
   const rows = await db<Row[]>`
-    SELECT status, COUNT(*)::int AS orders,
+    SELECT status, COUNT(*) FILTER (WHERE linked_order_id = '')::int AS orders,
            COALESCE(SUM(subtotal), 0) AS revenue
      FROM orders WHERE ${within(p)}
      GROUP BY status`;

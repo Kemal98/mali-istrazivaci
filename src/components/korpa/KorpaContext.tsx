@@ -1,7 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { AkcijaProizvod } from "@/lib/akcije/types";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  doBesplatne,
+  dostavaZa,
+  ZADANE_POSTAVKE,
+  type KolekcijaProizvod,
+  type KorpaPostavke,
+} from "@/lib/kolekcije/types";
 
 declare global {
   interface Window {
@@ -10,116 +16,233 @@ declare global {
 }
 
 /**
- * Korpa za akcijske stranice (/akcija/...). Živi samo tamo — obične
- * stranice proizvoda nemaju ovaj provider, pa im se ništa ne mijenja.
- * Pamti se u localStorage po akciji, da kupac koji ode na proizvod i
- * vrati se nazad ne izgubi šta je dodao.
+ * ZAJEDNIČKA korpa za prodajne kolekcije (/kolekcije/...). Jedna za cijeli
+ * sajt (localStorage), pa ostaje nakon osvježavanja, prelaska na drugu
+ * kolekciju, posjete pojedinačnom proizvodu i ponovnog dolaska. Svaka
+ * stavka pamti iz koje je kolekcije (cijena u kolekciji može biti niža).
+ *
+ * Cijene u browseru su samo za prikaz — server ih uvijek ponovo izračuna
+ * (vidi /api/korpa/provjera i lib/kolekcije/order.ts).
+ *
+ * Obične stranice proizvoda (PORUČI SADA) nemaju ovaj provider i ponašaju
+ * se potpuno isto kao prije.
  */
 
 export interface KorpaStavka {
   key: string;
   productId: string;
+  kolekcija: string;
   slug: string;
   naziv: string;
   slika: string;
   cijena: number;
+  redovna: number | null;
   kolicina: number;
   varijanta: string;
   varijante: string[];
   trazitiGodine: boolean;
+  /** Postavi server pri provjeri — stavka se ne može naručiti (npr. akcija završena). */
+  nedostupno?: string;
+}
+
+export type Korak = "korpa" | "checkout";
+export type Dogadjaj = "posjeta" | "pregled" | "korpa" | "checkout";
+
+export interface ServerProvjera {
+  stavke: {
+    key: string;
+    productId: string;
+    kolekcija: string;
+    ok: boolean;
+    razlog: string;
+    naziv: string;
+    cijena: number;
+    redovna: number | null;
+    varijanta: string;
+  }[];
+  postavke: KorpaPostavke;
 }
 
 interface KorpaState {
-  akcijaSlug: string;
-  akcijaNaslov: string;
+  kolekcija: { slug: string; naslov: string };
+  /** Adresa stranice kolekcije — javna, ili admin pregled kad je `preview`. */
+  adresa: string;
+  preview: boolean;
+  postavke: KorpaPostavke;
+  preporuke: KolekcijaProizvod[];
   stavke: KorpaStavka[];
   broj: number;
-  zbir: number;
-  dodaj: (p: AkcijaProizvod) => void;
+  proizvodi: number;
+  usteda: number;
+  dostava: number;
+  ukupno: number;
+  doBesplatne: number | null;
+  dodaj: (p: KolekcijaProizvod, kolicina?: number, varijanta?: string) => void;
   promijeniKolicinu: (key: string, kolicina: number) => void;
   promijeniVarijantu: (key: string, varijanta: string) => void;
   ukloni: (key: string) => void;
   isprazni: () => void;
   otvorena: boolean;
-  setOtvorena: (v: boolean) => void;
+  korak: Korak;
+  otvori: (korak?: Korak) => void;
+  zatvori: () => void;
+  setKorak: (k: Korak) => void;
   /** Naziv zadnjeg dodanog proizvoda — za kratku poruku "Dodano u korpu". */
   dodano: string;
   setDodano: (v: string) => void;
+  /** Ponovo provjeri cijene/dostupnost na serveru (ili primijeni već dobijenu provjeru). */
+  osvjezi: (provjera?: ServerProvjera) => Promise<void>;
+  /** Brojač za statistiku kolekcije. */
+  biljezi: (dogadjaj: Dogadjaj) => void;
 }
 
+export const KORPA_STORAGE_KEY = "mi_korpa_v2";
+/** Admin pregled ima svoju, privremenu korpu (sessionStorage) — prava ostaje netaknuta. */
+const PREGLED_STORAGE_KEY = "mi_korpa_pregled";
 const Ctx = createContext<KorpaState | null>(null);
-const ProizvodCtx = createContext<AkcijaProizvod | null>(null);
-
+const ProizvodCtx = createContext<KolekcijaProizvod | null>(null);
 const kljuc = (productId: string, varijanta: string) => `${productId}|${varijanta}`;
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+function procitaj(raw: string | null): KorpaStavka[] {
+  try {
+    const v = JSON.parse(raw || "[]");
+    return Array.isArray(v)
+      ? v.filter((s) => s && typeof s.productId === "string" && typeof s.key === "string" && typeof s.kolekcija === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 export function KorpaProvider({
-  akcijaSlug,
-  akcijaNaslov,
+  kolekcija,
+  postavke: pocetnePostavke = ZADANE_POSTAVKE,
+  preporuke = [],
+  preview = false,
+  adresa = `/kolekcije/${kolekcija.slug}`,
   children,
 }: {
-  akcijaSlug: string;
-  akcijaNaslov: string;
+  kolekcija: { slug: string; naslov: string };
+  postavke?: KorpaPostavke;
+  preporuke?: KolekcijaProizvod[];
+  /** Admin pregled nacrta — bez pixela, statistike i bez diranja prave korpe. */
+  preview?: boolean;
+  /** Kuda vode "Nazad" / "Nastavi kupovinu" i linkovi na proizvode. */
+  adresa?: string;
   children: ReactNode;
 }) {
-  const storageKey = `mi_korpa_${akcijaSlug}`;
   const [stavke, setStavke] = useState<KorpaStavka[]>([]);
   const [ucitano, setUcitano] = useState(false);
   const [otvorena, setOtvorena] = useState(false);
+  const [korak, setKorak] = useState<Korak>("korpa");
   const [dodano, setDodano] = useState("");
+  const [postavke, setPostavke] = useState(pocetnePostavke);
+  const stavkeRef = useRef(stavke);
+  useEffect(() => {
+    stavkeRef.current = stavke;
+  }, [stavke]);
 
   useEffect(() => {
+    // localStorage se smije čitati tek nakon mounta (server ga nema —
+    // čitanje u useState inicijalizatoru bi dalo hydration mismatch).
+    // Admin pregled ne dira pravu korpu.
+    let sacuvane: KorpaStavka[] = [];
     try {
-      const raw = JSON.parse(localStorage.getItem(storageKey) || "[]");
-      // localStorage se smije čitati tek nakon mounta (server ga nema —
-      // čitanje u useState inicijalizatoru bi dalo hydration mismatch)
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (Array.isArray(raw)) setStavke(raw.filter((s) => s && s.productId && s.key));
+      sacuvane = procitaj(
+        preview ? sessionStorage.getItem(PREGLED_STORAGE_KEY) : localStorage.getItem(KORPA_STORAGE_KEY)
+      );
     } catch {
       // privatni mod i sl. — korpa samo ne pamti između stranica
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStavke(sacuvane);
     setUcitano(true);
-  }, [storageKey]);
+  }, [preview]);
 
   useEffect(() => {
     if (!ucitano) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify(stavke));
+      if (preview) sessionStorage.setItem(PREGLED_STORAGE_KEY, JSON.stringify(stavke));
+      else localStorage.setItem(KORPA_STORAGE_KEY, JSON.stringify(stavke));
     } catch {}
-  }, [stavke, ucitano, storageKey]);
+  }, [stavke, ucitano, preview]);
 
-  const dodaj = useCallback((p: AkcijaProizvod) => {
-    const varijanta = p.varijante[0] ?? "";
-    const key = kljuc(p.id, varijanta);
-    setStavke((list) => {
-      const postoji = list.find((s) => s.key === key);
-      if (postoji) return list.map((s) => (s.key === key ? { ...s, kolicina: Math.min(50, s.kolicina + 1) } : s));
-      return [
-        ...list,
-        {
-          key,
-          productId: p.id,
-          slug: p.slug,
-          naziv: p.naziv,
-          slika: p.slika,
-          cijena: p.cijena,
-          kolicina: 1,
-          varijanta,
-          varijante: p.varijante,
-          trazitiGodine: p.trazitiGodine,
-        },
-      ];
-    });
-    setDodano(p.naziv);
-    if (window.fbq) {
-      window.fbq("track", "AddToCart", {
-        content_name: p.naziv,
-        content_ids: [p.id],
-        content_type: "product",
-        value: p.cijena,
-        currency: "BAM",
+  // druga kartica promijeni korpu → i ova se uskladi
+  useEffect(() => {
+    if (preview) return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === KORPA_STORAGE_KEY) setStavke(procitaj(e.newValue));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [preview]);
+
+  const biljezi = useCallback(
+    (dogadjaj: Dogadjaj) => {
+      if (preview) return;
+      try {
+        const body = JSON.stringify({ kolekcija: kolekcija.slug, dogadjaj });
+        const poslano = navigator.sendBeacon?.("/api/kolekcije/dogadjaj", new Blob([body], { type: "application/json" }));
+        if (!poslano) fetch("/api/kolekcije/dogadjaj", { method: "POST", body, keepalive: true }).catch(() => {});
+      } catch {}
+    },
+    [kolekcija.slug, preview]
+  );
+
+  const dodaj = useCallback(
+    (p: KolekcijaProizvod, kolicina = 1, varijanta?: string) => {
+      if (p.rasprodano) return;
+      const v = p.varijante.length ? (varijanta && p.varijante.includes(varijanta) ? varijanta : p.varijante[0]) : "";
+      const key = kljuc(p.id, v);
+      const q = Math.max(1, Math.min(50, Math.trunc(kolicina) || 1));
+      setStavke((list) => {
+        if (list.some((s) => s.key === key))
+          return list.map((s) =>
+            s.key === key
+              ? {
+                  ...s,
+                  kolicina: Math.min(50, s.kolicina + q),
+                  cijena: p.cijena,
+                  redovna: p.redovna,
+                  kolekcija: kolekcija.slug,
+                  nedostupno: undefined,
+                }
+              : s
+          );
+        return [
+          ...list,
+          {
+            key,
+            productId: p.id,
+            kolekcija: kolekcija.slug,
+            slug: p.slug,
+            naziv: p.naziv,
+            slika: p.slika,
+            cijena: p.cijena,
+            redovna: p.redovna,
+            kolicina: q,
+            varijanta: v,
+            varijante: p.varijante,
+            trazitiGodine: p.trazitiGodine,
+          },
+        ];
       });
-    }
-  }, []);
+      setDodano(p.naziv);
+      if (!preview && window.fbq) {
+        window.fbq("track", "AddToCart", {
+          content_name: p.naziv,
+          content_ids: [p.id],
+          content_type: "product",
+          contents: [{ id: p.id, quantity: q, item_price: p.cijena }],
+          value: r2(p.cijena * q),
+          currency: "BAM",
+        });
+      }
+      biljezi("korpa");
+    },
+    [kolekcija.slug, preview, biljezi]
+  );
 
   const promijeniKolicinu = useCallback((key: string, kolicina: number) => {
     setStavke((list) =>
@@ -134,8 +257,7 @@ export function KorpaProvider({
       const s = list.find((x) => x.key === key);
       if (!s) return list;
       const novi = kljuc(s.productId, varijanta);
-      const drugi = list.find((x) => x.key === novi);
-      if (drugi) {
+      if (list.some((x) => x.key === novi)) {
         // ista varijanta već postoji — spoji količine
         return list
           .filter((x) => x.key !== key)
@@ -148,30 +270,122 @@ export function KorpaProvider({
   const ukloni = useCallback((key: string) => setStavke((l) => l.filter((s) => s.key !== key)), []);
   const isprazni = useCallback(() => setStavke([]), []);
 
-  const value = useMemo<KorpaState>(
-    () => ({
-      akcijaSlug,
-      akcijaNaslov,
+  const primijeni = useCallback((p: ServerProvjera) => {
+    setPostavke(p.postavke);
+    setStavke((list) =>
+      list.map((s, i) => {
+        const x = p.stavke[i];
+        if (!x || x.productId !== s.productId) return s;
+        return x.ok
+          ? { ...s, naziv: x.naziv, cijena: x.cijena, redovna: x.redovna, nedostupno: undefined }
+          : { ...s, nedostupno: x.razlog || "Nije dostupno." };
+      })
+    );
+  }, []);
+
+  const osvjezi = useCallback(
+    async (gotova?: ServerProvjera) => {
+      if (gotova) return primijeni(gotova);
+      // Pregled nacrta: server bi sve proglasio nedostupnim (kolekcija još
+      // nije aktivna), a cijene u pregledu ionako dolaze svježe sa stranice.
+      if (preview) return;
+      const list = stavkeRef.current;
+      if (!list.length) return;
+      try {
+        const res = await fetch("/api/korpa/provjera", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            stavke: list.map((s) => ({
+              productId: s.productId,
+              kolekcija: s.kolekcija,
+              kolicina: s.kolicina,
+              varijanta: s.varijanta,
+            })),
+          }),
+        });
+        if (res.ok) primijeni((await res.json()) as ServerProvjera);
+      } catch {}
+    },
+    [primijeni, preview]
+  );
+
+  // jednom nakon učitavanja: stvarne cijene i dostupnost (admin je možda nešto promijenio)
+  const provjereno = useRef(false);
+  useEffect(() => {
+    if (!ucitano || provjereno.current || !stavke.length) return;
+    provjereno.current = true;
+    void osvjezi();
+  }, [ucitano, stavke.length, osvjezi]);
+
+  const otvori = useCallback(
+    (k: Korak = "korpa") => {
+      setKorak(k);
+      setOtvorena(true);
+      void osvjezi();
+    },
+    [osvjezi]
+  );
+  const zatvori = useCallback(() => setOtvorena(false), []);
+
+  const value = useMemo<KorpaState>(() => {
+    const aktivne = stavke.filter((s) => !s.nedostupno);
+    const proizvodi = r2(aktivne.reduce((s, x) => s + x.cijena * x.kolicina, 0));
+    const usteda = r2(aktivne.reduce((s, x) => s + (x.redovna ? (x.redovna - x.cijena) * x.kolicina : 0), 0));
+    const dostava = aktivne.length ? dostavaZa(proizvodi, postavke) : 0;
+    return {
+      kolekcija,
+      adresa,
+      preview,
+      postavke,
+      preporuke,
       stavke,
-      broj: stavke.reduce((s, x) => s + x.kolicina, 0),
-      zbir: Math.round(stavke.reduce((s, x) => s + x.cijena * x.kolicina, 0) * 100) / 100,
+      broj: aktivne.reduce((s, x) => s + x.kolicina, 0),
+      proizvodi,
+      usteda,
+      dostava,
+      ukupno: r2(proizvodi + dostava),
+      doBesplatne: doBesplatne(proizvodi, postavke),
       dodaj,
       promijeniKolicinu,
       promijeniVarijantu,
       ukloni,
       isprazni,
       otvorena,
-      setOtvorena,
+      korak,
+      otvori,
+      zatvori,
+      setKorak,
       dodano,
       setDodano,
-    }),
-    [akcijaSlug, akcijaNaslov, stavke, dodaj, promijeniKolicinu, promijeniVarijantu, ukloni, isprazni, otvorena, dodano]
-  );
+      osvjezi,
+      biljezi,
+    };
+  }, [
+    kolekcija,
+    adresa,
+    preview,
+    postavke,
+    preporuke,
+    stavke,
+    dodaj,
+    promijeniKolicinu,
+    promijeniVarijantu,
+    ukloni,
+    isprazni,
+    otvorena,
+    korak,
+    otvori,
+    zatvori,
+    dodano,
+    osvjezi,
+    biljezi,
+  ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-/** null = nismo na akcijskoj stranici (obična stranica proizvoda). */
+/** null = nismo na stranici kolekcije (obična stranica proizvoda). */
 export function useKorpaOpciono(): KorpaState | null {
   return useContext(Ctx);
 }
@@ -182,11 +396,11 @@ export function useKorpa(): KorpaState {
   return k;
 }
 
-/** Proizvod čija je ovo stranica (unutar akcije) — dugmad "PORUČI" postaju "DODAJ U KORPU". */
-export function KorpaProizvodProvider({ proizvod, children }: { proizvod: AkcijaProizvod; children: ReactNode }) {
+/** Proizvod čija je ovo stranica (unutar kolekcije) — dugmad "PORUČI" postaju "DODAJ U KORPU". */
+export function KorpaProizvodProvider({ proizvod, children }: { proizvod: KolekcijaProizvod; children: ReactNode }) {
   return <ProizvodCtx.Provider value={proizvod}>{children}</ProizvodCtx.Provider>;
 }
 
-export function useKorpaProizvod(): AkcijaProizvod | null {
+export function useKorpaProizvod(): KolekcijaProizvod | null {
   return useContext(ProizvodCtx);
 }

@@ -10,7 +10,7 @@ import { useKorpaOpciono, useKorpaProizvod } from "./korpa/KorpaContext";
 // selektor za InitiateCheckout, pa preventDefault ovdje ne dira to praćenje
 // — event handler u PixelEvents.tsx je nezavisan i i dalje puca.
 //
-// Na AKCIJSKOJ stranici (/akcija/..., unutar KorpaProvider) isto dugme
+// Na stranici KOLEKCIJE (/kolekcije/..., unutar KorpaProvider) isto dugme
 // umjesto narudžbe DODAJE PROIZVOD U KORPU (ili otvara korpu — `uKorpi`
 // "otvori", npr. ikonica korpe u headeru). Href je tad "#korpa", pa
 // InitiateCheckout iz PixelEvents ne puca na svako dodavanje — korpa ga
@@ -40,7 +40,7 @@ export default function BookOrderTrigger({
         onClick={(e) => {
           e.preventDefault();
           if (dodaje && proizvod && !proizvod.rasprodano) korpa.dodaj(proizvod);
-          else korpa.setOtvorena(true);
+          else korpa.otvori();
         }}
       >
         {dodaje ? (proizvod.rasprodano ? "RASPRODANO" : "DODAJ U KORPU") : children}

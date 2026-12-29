@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { markHvalaPurchaseAllowed, newIdempotencyKey, submitOrder } from "@/lib/orders/submit";
+import { hvalaUrl, markHvalaPurchaseAllowed, newIdempotencyKey, submitOrder } from "@/lib/orders/submit";
 import { useDawnQty } from "@/components/DawnQtyContext";
 import { useBookCheckoutModal } from "@/components/BookCheckoutModalContext";
 import { useBundle } from "@/components/BundleContext";
@@ -102,6 +102,28 @@ export default function CmsCheckout({
   // (prijava kupca 2026-12-22: "piše mi 220 dijelova, naplaćeno 65 KM").
   const prikazNaziv = aktivanPaket ? aktivanPaket.naziv : naziv;
 
+  // InitiateCheckout — kad se forma za narudžbu stvarno otvori, s ID-em
+  // proizvoda iz Meta kataloga (isti kao u feedu). Jednom po stranici.
+  const initFired = useRef(false);
+  useEffect(() => {
+    if (!open || initFired.current || !window.fbq) return;
+    initFired.current = true;
+    window.fbq("track", "InitiateCheckout", {
+      content_name: prikazNaziv,
+      ...(productId
+        ? {
+            content_ids: [productId],
+            content_type: "product",
+            contents: [{ id: productId, quantity: efektivnaKolicina || 1 }],
+          }
+        : {}),
+      num_items: efektivnaKolicina || 1,
+      value: total,
+      currency: "BAM",
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     document.body.style.overflow = "hidden";
@@ -173,6 +195,7 @@ export default function CmsCheckout({
       bundleId: aktivanPaket?.id,
       upsellChecked: Boolean(upsell && upsellChecked),
       shippingPrice: DELIVERY,
+      metaCapi: true,
       note:
         [
           varijanteNote ? `Varijante: ${varijanteNote}` : "",
@@ -187,7 +210,9 @@ export default function CmsCheckout({
       // onemogućeno dok stranica prelazi na /hvala.
       markHvalaPurchaseAllowed();
       router.push(
-        `/hvala?proizvod=${encodeURIComponent(prikazNaziv)}&value=${total}`
+        res.purchase
+          ? hvalaUrl(prikazNaziv, res.purchase)
+          : `/hvala?proizvod=${encodeURIComponent(prikazNaziv)}&value=${total}`
       );
       return;
     }

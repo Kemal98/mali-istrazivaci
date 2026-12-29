@@ -12,9 +12,10 @@ import CmsCheckout from "./CmsCheckout";
 import CmsPixel from "./CmsPixel";
 import type { Block, Hero, ProductBundle, ResolvedUpsell, Review, SocialProofPozicija } from "@/lib/cms/types";
 import { getSettings } from "@/lib/cms/repo";
-import type { AkcijaProizvod } from "@/lib/akcije/types";
+import type { KolekcijaProizvod, KorpaPostavke } from "@/lib/kolekcije/types";
 import { KorpaProvider, KorpaProizvodProvider } from "@/components/korpa/KorpaContext";
 import { DodanoPoruka, KorpaBar, KorpaModal, KorpaNazad } from "@/components/korpa/KorpaUi";
+import KolekcijaBiljeg from "@/components/kolekcije/KolekcijaBiljeg";
 
 // Renderer stranice proizvoda: uzme HERO + NIZ SEKCIJA i prođe kroz njih
 // po redoslijedu. Nema hardkodirane stranice po proizvodu.
@@ -55,16 +56,23 @@ export default async function CmsProductPage({
   socialProofPozicija?: SocialProofPozicija;
   preview?: boolean;
   /**
-   * Stranica otvorena IZ AKCIJE (/akcija/<slug>/<proizvod>): sve isto, samo
-   * "PORUČI SADA" postaje "DODAJ U KORPU", cijena je akcijska (ako je
-   * upisana), a umjesto checkouta za jedan proizvod je korpa. null = obična
-   * stranica proizvoda, potpuno kao do sad.
+   * Stranica otvorena IZ KOLEKCIJE (/kolekcije/<slug>/<proizvod>): sve isto,
+   * samo "PORUČI SADA" postaje "DODAJ U KORPU", cijena je cijena u kolekciji
+   * (ako je upisana niža), a umjesto checkouta za jedan proizvod je
+   * zajednička korpa. null = obična stranica proizvoda, potpuno kao do sad.
    */
-  korpa?: { akcijaSlug: string; akcijaNaslov: string; proizvod: AkcijaProizvod } | null;
+  korpa?: {
+    kolekcija: { slug: string; naslov: string };
+    /** Adresa kolekcije za "Nazad" — zadano javna /kolekcije/<slug>. */
+    adresa?: string;
+    postavke: KorpaPostavke;
+    preporuke: KolekcijaProizvod[];
+    proizvod: KolekcijaProizvod;
+  } | null;
 }) {
   if (korpa) {
     cijena = korpa.proizvod.cijena;
-    staraCijena = korpa.proizvod.staraCijena;
+    staraCijena = korpa.proizvod.redovna;
     paketiAktivni = false;
     upsell = null;
   }
@@ -108,6 +116,7 @@ export default async function CmsProductPage({
               <>
                 <KorpaModal />
                 <DodanoPoruka naProizvodu />
+                <KolekcijaBiljeg dogadjaj="pregled" />
               </>
             ) : cijena !== null ? (
               <CmsCheckout
@@ -129,7 +138,7 @@ export default async function CmsProductPage({
             ) : (
               <BookStickyBar text={hero.stickyCtaTekst || undefined} />
             )}
-            {!preview ? <CmsPixel naziv={naziv} vrijednost={cijena} /> : null}
+            {!preview ? <CmsPixel naziv={naziv} vrijednost={cijena} productId={productId} /> : null}
           </VariantProvider>
           </BundleProvider>
         </BookCheckoutModalProvider>
@@ -138,7 +147,13 @@ export default async function CmsProductPage({
   );
   if (!korpa) return page;
   return (
-    <KorpaProvider akcijaSlug={korpa.akcijaSlug} akcijaNaslov={korpa.akcijaNaslov}>
+    <KorpaProvider
+      kolekcija={korpa.kolekcija}
+      postavke={korpa.postavke}
+      preporuke={korpa.preporuke}
+      preview={preview}
+      adresa={korpa.adresa}
+    >
       <KorpaProizvodProvider proizvod={korpa.proizvod}>{page}</KorpaProizvodProvider>
     </KorpaProvider>
   );

@@ -19,6 +19,12 @@ export default function HvalaContent() {
   const productPrice = Number(params.get("pp"));
   const qty = Number(params.get("qty"));
   const eventId = params.get("eid");
+  // CMS checkout / korpa: "id:količina:cijena,..." — stvarni podaci narudžbe sa servera
+  const stavke = (params.get("c") || "")
+    .split(",")
+    .map((x) => x.split(":"))
+    .filter((x) => x.length === 3 && x[0])
+    .map(([id, q, pr]) => ({ id, quantity: Number(q) || 1, item_price: Number(pr) || 0 }));
 
   useEffect(() => {
     if (!window.fbq) return;
@@ -27,7 +33,23 @@ export default function HvalaContent() {
     // osnovu URL parametara, koje bilo ko može otvoriti/pogoditi/refreshati.
     if (!consumeHvalaPurchaseAllowed()) return;
 
-    if (productPrice && qty && eventId) {
+    if (stavke.length && eventId) {
+      // CMS proizvodi i korpa: content_ids = ID iz Meta kataloga, eventID
+      // isti kao server-side Conversions API → Meta broji jednu kupovinu.
+      window.fbq(
+        "track",
+        "Purchase",
+        {
+          value,
+          currency: "BAM",
+          content_name: proizvod,
+          content_ids: stavke.map((s) => s.id),
+          content_type: "product",
+          contents: stavke,
+        },
+        { eventID: eventId }
+      );
+    } else if (productPrice && qty && eventId) {
       // Nova putanja (glavna SAT MIRA forma): value je samo cijena
       // proizvoda (bez dostave), eventID nosi se iz forme pa Meta
       // deduplicira ako se ova stranica refreshuje.

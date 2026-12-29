@@ -20,6 +20,16 @@ import {
  * Zarada — ali se bez ove oznake ne mogu razlikovati pogledom na listu,
  * pa je lako zaboraviti je li nešto već uneseno ili ne.
  */
+/** "korpa · 3 stavke" za glavnu, "stavka 2/3" za ostale — iz napomene koju korpa kolekcije upisuje. */
+function korpaStavka(o: Order): string {
+  const m = /^Kolekcija: .+? · stavka (\d+)\/(\d+)/.exec(o.note);
+  if (!m) return "";
+  if (o.linkedOrderId) return `stavka ${m[1]}/${m[2]}`;
+  const n = Number(m[2]);
+  const r = n % 10 === 1 && n % 100 !== 11 ? "stavka" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "stavke" : "stavki";
+  return `korpa · ${n} ${r}`;
+}
+
 function channelBadge(o: Order) {
   if (o.source !== "manual") return null;
   const label =
@@ -459,7 +469,15 @@ export default function OrdersTable({
                   <Link href={`/admin/orders/${o.id}`}>
                     <b>{o.orderNumber}</b>
                   </Link>
-                  {o.linkedOrderId ? (
+                  {korpaStavka(o) ? (
+                    <div
+                      className="adm-hint"
+                      style={{ fontSize: "0.72rem" }}
+                      title="Narudžba iz korpe kolekcije — sve stavke su JEDNA narudžba i jedna pošiljka (A2B izvoz ih spaja)."
+                    >
+                      🛒 {korpaStavka(o)}
+                    </div>
+                  ) : o.linkedOrderId ? (
                     <div
                       className="adm-hint"
                       style={{ fontSize: "0.72rem" }}
